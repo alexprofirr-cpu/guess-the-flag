@@ -465,8 +465,8 @@ function onLike(){ if(Math.random()<.3) burst("❤️", 2); }
 function connect(){
   let ws;
   try { ws = new WebSocket(WS_URL); } catch(e){ return setTimeout(connect, 3000); }
-  ws.onopen = ()=> $("status").textContent = "connected to TikFinity";
-  ws.onclose = ()=> { $("status").textContent = "waiting for TikFinity…"; setTimeout(connect, 3000); };
+  ws.onopen = ()=> $("status").textContent = "🟢 live";
+  ws.onclose = ()=> { $("status").textContent = "⚪ waiting…"; setTimeout(connect, 3000); };
   ws.onmessage = m => {
     let msg; try { msg = JSON.parse(m.data); } catch(e){ return; }
     const ev = msg.event, d = msg.data;
