@@ -98,6 +98,26 @@
   @keyframes flash{0%,40%{background:#ffd84a66}}
   .empty{font-size:calc(var(--u)*2.1);opacity:.8;text-align:center;padding:calc(var(--u)*1) 0}
 
+  #modeban{position:absolute;inset:0;z-index:7;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;
+           background:#05060dcc;opacity:0;transition:opacity .25s}
+  #modeban.show{opacity:1}
+  #modeban .big{font-size:calc(var(--u)*7.5);font-weight:900;font-style:italic;text-align:center;line-height:1;color:var(--gd);
+           text-shadow:0 0 calc(var(--u)*2) var(--gd),.5vh .5vh 0 var(--pk);animation:slam .5s cubic-bezier(.2,1.6,.4,1)}
+  #modeban .small{margin-top:calc(var(--u)*2);font-size:calc(var(--u)*2.8);font-weight:800;text-align:center;max-width:90vw}
+  #spot{position:absolute;inset:0;z-index:7;display:none;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--u)*2.5);
+        background:radial-gradient(circle at 50% 35%,#ffd84a22,transparent 55%),#05060df2}
+  #spot.show{display:flex}
+  #spot h2{white-space:nowrap;font-size:calc(var(--u)*4.4);font-weight:900;font-style:italic;color:var(--gd);text-shadow:0 0 calc(var(--u)*2) var(--gd)}
+  #spot .podium{display:flex;align-items:flex-end;gap:calc(var(--u)*2)}
+  #spot .p{display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*.8);width:calc(var(--u)*17);animation:pop .6s cubic-bezier(.2,1.6,.4,1) both}
+  #spot .p img,#spot .p .ph{width:calc(var(--u)*11);height:calc(var(--u)*11);border-radius:50%;border:4px solid var(--gd);object-fit:cover;background:#25f4ee44;
+        display:flex;align-items:center;justify-content:center;font-size:calc(var(--u)*5);font-weight:900}
+  #spot .p.first img,#spot .p.first .ph{width:calc(var(--u)*15);height:calc(var(--u)*15)}
+  #spot .p .nm{font-size:calc(var(--u)*2.4);font-weight:900;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #spot .p .pts{font-size:calc(var(--u)*2.2);color:var(--cy);font-weight:800}
+  #spot .p .md{font-size:calc(var(--u)*4.5)}
+  #spot .stats{font-size:calc(var(--u)*2.4);font-weight:700;opacity:.9;text-align:center}
+  #spot .next{font-size:calc(var(--u)*2.2);opacity:.7}
   #toast{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%) scale(0);z-index:6;padding:calc(var(--u)*1.8) calc(var(--u)*3.5);
          border-radius:calc(var(--u)*2.5);font-size:calc(var(--u)*3);font-weight:900;text-align:center;max-width:90vw;
          background:linear-gradient(135deg,var(--pk),#7b3cff);box-shadow:0 0 calc(var(--u)*5) #fe2c55aa;transition:transform .35s cubic-bezier(.2,1.6,.4,1)}
@@ -110,7 +130,7 @@
 <canvas id="fx"></canvas>
 <div id="app">
   <h1><span class="c">PIXEL</span> <span class="p">RACE</span></h1>
-  <div class="chips"><div class="chip">ROUND <b id="round">1</b></div><div class="chip">🔥 <b id="streakChip">—</b></div><div class="chip">👥 <b id="players">0</b> playing</div></div>
+  <div class="chips"><div class="chip">ROUND <b id="round">1</b></div><div class="chip">🔥 <b id="streakChip">—</b></div><div class="chip">👥 <b id="players">0</b> playing</div><div class="chip" id="modeChip">🎮 <b>NORMAL</b></div></div>
   <div class="cta">💬 Guess early = more points! 🧩</div>
   <div id="stage"><div id="flagcard"><canvas id="flag" width="640" height="427"></canvas><div id="cat"></div><div id="level"></div></div></div>
   <div id="hint"></div>
@@ -120,6 +140,8 @@
   <div id="board"><h2><span>🏆 TOP 5</span><small>fastest · points</small></h2><div id="rows"></div></div>
 </div>
 <div id="toast"></div>
+<div id="modeban"><div class="big"></div><div class="small"></div></div>
+<div id="spot"></div>
 <div id="status">connecting…</div>
 <script>
 // ===== Settings =====
@@ -157,6 +179,54 @@ const A = [["1f981","Lion"],["1f405","Tiger"],["1f418","Elephant"],["1f992","Gir
 ["1f986","Duck"],["1f408","Cat"],["1f415","Dog"],["1f401","Mouse","rat"],["1f994","Hedgehog"],["1f987","Bat"],["1f98b","Butterfly"],
 ["1f41d","Bee"],["1f40c","Snail"],["1f42b","Camel"],["1f98f","Rhino","rhinoceros"],["1f99b","Hippo","hippopotamus"],["1f9a5","Sloth"],
 ["1f9a6","Otter"],["1f999","Llama","alpaca"],["1f984","Unicorn"]];
+const FOOD = [["1f355","Pizza"],["1f354","Burger","hamburger","cheeseburger"],["1f35f","Fries","chips","french fries"],["1f32d","Hot dog","hotdog"],
+["1f32e","Taco"],["1f363","Sushi"],["1f369","Donut","doughnut"],["1f36a","Cookie","biscuit"],["1f370","Cake","cheesecake","shortcake"],
+["1f366","Ice cream","icecream"],["1f37f","Popcorn"],["1f34c","Banana"],["1f34e","Apple"],["1f347","Grapes","grape"],["1f349","Watermelon"],
+["1f353","Strawberry"],["1f34d","Pineapple"],["1f352","Cherry","cherries"],["1f951","Avocado"],["1f955","Carrot"],["1f966","Broccoli"],
+["1f33d","Corn","sweetcorn"],["1f9c0","Cheese"],["1f35e","Bread"],["1f950","Croissant"],["1f95e","Pancakes","pancake"],["1f34b","Lemon"],
+["1f965","Coconut"],["1f344","Mushroom"],["1f36b","Chocolate"],["1f36d","Lollipop"]];
+const SPORT = [["26bd","Football","soccer","soccer ball","ball"],["1f3c0","Basketball"],["1f3c8","American football","rugby ball","nfl"],["26be","Baseball"],
+["1f3be","Tennis","tennis ball"],["1f3d0","Volleyball"],["1f3b3","Bowling"],["26f3","Golf"],["1f94a","Boxing","boxing glove","glove"],
+["1f6f9","Skateboard","skating"],["1f3d3","Ping pong","table tennis"],["1f3f8","Badminton"],["1f3d2","Hockey","ice hockey"],["1f3c6","Trophy","cup"],
+["1f3c5","Medal"],["1f3af","Darts","dart","target","bullseye"],["1f3bf","Skiing","skis","ski"],["1f3a3","Fishing","fishing rod"]];
+const VEHICLE = [["1f697","Car"],["1f68c","Bus"],["1f695","Taxi","cab"],["1f693","Police car","police"],["1f691","Ambulance"],["1f692","Fire engine","fire truck","firetruck"],
+["1f69a","Truck","lorry"],["1f69c","Tractor"],["1f6b2","Bicycle","bike"],["1f3cd","Motorbike","motorcycle"],["1f6f4","Scooter"],["2708","Airplane","plane","aeroplane"],
+["1f681","Helicopter"],["1f680","Rocket"],["1f686","Train"],["1f6a2","Ship","boat","cruise ship"],["26f5","Sailboat","boat","yacht"],["1f6f8","UFO","flying saucer"],
+["1f3ce","Racing car","race car","f1"]];
+const OBJECT = [["1f3b8","Guitar"],["1f3ba","Trumpet"],["1f941","Drum","drums"],["1f3a7","Headphones"],["1f4f7","Camera"],["1f4f1","Phone","mobile","iphone"],
+["1f4bb","Laptop","computer"],["1f4a1","Light bulb","lightbulb","bulb"],["2602","Umbrella"],["1f511","Key"],["2702","Scissors"],["1f528","Hammer"],
+["1f451","Crown"],["1f453","Glasses"],["1f388","Balloon"],["1f381","Present","gift"],["23f0","Alarm clock","clock"],["1f308","Rainbow"],
+["2603","Snowman"],["1f525","Fire","flame"],["1f48e","Diamond","gem"],["1f9f2","Magnet"],["1f9f8","Teddy bear","teddy"],["1f3ae","Controller","game controller"],
+["1f4b0","Money bag","money"],["1f514","Bell"],["2693","Anchor"]];
+const TW = c => "https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/" + c + ".png";
+const CATS = {
+  flag:    {label:"🏳️ FLAG",    list:C,       url:c=>"https://flagcdn.com/w640/"+c+".png", w:4, say:["New flag! What country is this?","Flag time. Which country?","Here comes a flag. Guess early for big points!","Name that country!"]},
+  animal:  {label:"🐾 ANIMAL",  list:A,       url:TW, w:3, say:["Mystery animal! What is it?","Animal round! Guess it while it's blurry!","What creature is hiding in there?"]},
+  food:    {label:"🍔 FOOD",    list:FOOD,    url:TW, w:2, say:["Food round! What's on the menu?","Something tasty is coming. What is it?","Hungry? Name that food!"]},
+  sport:   {label:"⚽ SPORT",   list:SPORT,   url:TW, w:2, say:["Sports round! What is it?","Game time. Name that sport thing!"]},
+  vehicle: {label:"🚗 VEHICLE", list:VEHICLE, url:TW, w:2, say:["Vehicle round! What's driving in?","Beep beep! What vehicle is this?"]},
+  object:  {label:"🎮 OBJECT",  list:OBJECT,  url:TW, w:2, say:["Mystery object! What is it?","Random object round. Any ideas?"]},
+};
+const decks = {};
+function drawFrom(cat){ if(!decks[cat] || !decks[cat].length) decks[cat] = shuffle([...CATS[cat].list]); return decks[cat].pop(); }
+function pickCat(){
+  const keys = Object.keys(CATS).filter(k=>k!==curType), tot = keys.reduce((a,k)=>a+CATS[k].w,0);
+  let r = Math.random()*tot; for(const k of keys){ r -= CATS[k].w; if(r<=0) return k; } return keys[0];
+}
+// ===== Game modes =====
+const MODES = {
+  normal: {name:"NORMAL",            chip:"🎮 NORMAL",   w:5},
+  speed:  {name:"⚡ SPEED ROUND",     chip:"⚡ SPEED",     w:2, dur:16,  desc:"Only 16 seconds! Be quick!"},
+  double: {name:"💎 DOUBLE POINTS",   chip:"💎 x2 POINTS", w:2, mult:2, desc:"Every point counts twice!"},
+  sudden: {name:"🎯 SUDDEN DEATH",    chip:"🎯 SUDDEN",    w:1, desc:"Only the FIRST correct answer gets big points!"},
+  hard:   {name:"🧩 HARD MODE",       chip:"🧩 HARD",      w:1, hard:true, desc:"Starts extra blurry. +3 bonus points!"},
+};
+let mode = MODES.normal, lastModeKey = "normal", roundDur = 30, nextBreak = 8 + (Math.random()*3|0);
+function pickMode(){
+  if(roundNo < 2) return "normal";
+  const keys = Object.keys(MODES).filter(k=>k==="normal" || k!==lastModeKey), tot = keys.reduce((a,k)=>a+MODES[k].w,0);
+  let r = Math.random()*tot; for(const k of keys){ r -= MODES[k].w; if(r<=0) return k; } return "normal";
+}
 let deckA = [], curType = "flag";
 const norm = s => (s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z ]/g,"").replace(/\s+/g," ").trim();
 const $ = id => document.getElementById(id);
@@ -179,30 +249,40 @@ function revealLetter(){
 }
 
 function startRound(){
-  curType = Math.random() < 0.5 ? "flag" : "animal";
-  if(curType === "flag") current = nextCountry();
-  else { if(!deckA.length) deckA = shuffle([...A]); current = deckA.pop(); }
   roundNo++;
+  const mk = pickMode(); lastModeKey = mk; mode = MODES[mk];
+  $("modeChip").innerHTML = mode.chip.replace(/^(\S+) (.*)$/, "$1 <b>$2</b>");
+  if(mk !== "normal"){
+    const b = $("modeban"); b.querySelector(".big").textContent = mode.name; b.querySelector(".small").textContent = mode.desc;
+    b.classList.remove("show"); void b.offsetWidth; b.classList.add("show"); sfx.mode();
+    HOST.mode(mk);
+    setTimeout(()=>{ b.classList.remove("show"); beginRound(); }, 2600);
+  } else beginRound();
+}
+function beginRound(){
+  curType = pickCat(); current = drawFrom(curType);
+  LEVELS = mode.hard ? [2,3,4,5,6,8,11,15,20,28,40,60] : [4,6,8,11,15,20,28,40,60];
+  roundDur = mode.dur || (26 + Math.random()*8|0);
   answers = new Set(current.slice(1).map(norm));
   revealed = new Set([0]);
   $("round").textContent = roundNo;
   const card = $("flagcard"); card.className = "";
-  $("cat").textContent = curType === "flag" ? "🏳️ FLAG" : "🐾 ANIMAL";
-  loadPic(curType === "flag" ? "https://flagcdn.com/w640/" + current[0] + ".png"
-                             : "https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/" + current[0] + ".png");
+  $("cat").textContent = CATS[curType].label;
+  loadPic(CATS[curType].url(current[0]));
   void card.offsetWidth; card.className = "drop";
   $("hint").className = ""; $("hint").innerHTML = hintHTML();
   $("result").innerHTML = ""; $("feed").innerHTML = "";
-  roundCorrect = new Map(); tStart = Date.now(); open = true; lastTick = 0; sfx.newFlag(); setTimeout(()=>HOST.round(curType, roundNo), 900);
+  roundCorrect = new Map(); tStart = Date.now(); open = true; lastTick = 0; sfx.newFlag(); setTimeout(()=>HOST.round(curType, roundNo), 700);
 }
 
 // ===== Pixel reveal =====
-const LEVELS = [4,6,8,11,15,20,28,40,60];          // blocks across, from blurry to sharp
+let LEVELS = [4,6,8,11,15,20,28,40,60];          // blocks across, from blurry to sharp
 let pic = null, picOK = false, level = -1;
 const small = document.createElement("canvas"), sctx = small.getContext("2d");
 function loadPic(url){
   pic = new Image(); picOK = false; level = -1; const me = pic;
   pic.onload = () => { if(me === pic){ picOK = true; drawPixel(0); } };
+  pic.onerror = () => { if(me === pic && open){ open = false; setTimeout(beginRound, 300); } };
   pic.src = url; drawPixel(0);
 }
 function drawPixel(L){
@@ -235,7 +315,10 @@ function recordCorrect(d){
   const s = scores[id] = scores[id] || {name: d.nickname || id, pts: 0, best: Infinity};
   s.name = d.nickname || id; s.pic = d.profilePictureUrl || s.pic;
   const first = roundCorrect.size === 1;
-  const gained = pointsFor(Math.min(level, LEVELS.length)) + (first ? 2 : 0);   // blurrier = more points, +2 for first
+  let gained = pointsFor(Math.min(level, LEVELS.length)) + (first ? 2 : 0);   // blurrier = more points, +2 for first
+  if(mode.mult) gained *= mode.mult;
+  if(mode.hard) gained += 3;
+  if(lastModeKey === "sudden") gained = first ? gained*2 + 5 : 1;
   s.pts += gained;
   s.best = Math.min(s.best, secs);
   streaks[id] = prevCorrect.has(id) ? (streaks[id]||1)+1 : 1;
@@ -274,7 +357,41 @@ function endRound(){
     $("result").innerHTML = `<div class="lose">⏰ TIME'S UP! Nobody got it</div>`;
     $("flagcard").className = "shake"; sfx.timeout();
   }
-  setTimeout(startRound, REVEAL_SECONDS*1000);
+  const gap = (4 + Math.random()*2.5) * 1000;
+  if(roundNo >= nextBreak){ nextBreak = roundNo + 7 + (Math.random()*4|0); setTimeout(intermission, gap); }
+  else setTimeout(startRound, gap);
+}
+
+// ===== Intermission: leaderboard spotlight, new theme + new music =====
+const startedAt = Date.now();
+function intermission(){
+  const top = Object.entries(scores).sort((a,b)=>b[1].pts-a[1].pts).slice(0,3);
+  const order = [1,0,2].filter(i=>top[i]);
+  const card = i => { const [id,s] = top[i]; const av = s.pic ? `<img src="${esc(s.pic)}">` : `<div class="ph">${esc((s.name||"?")[0].toUpperCase())}</div>`;
+    return `<div class="p${i===0?" first":""}" style="animation-delay:${[.4,.1,.7][i]}s"><div class="md">${["🥇","🥈","🥉"][i]}</div>${av}<div class="nm">${esc(s.name)}</div><div class="pts">${s.pts} pts</div></div>`; };
+  const mins = Math.max(1, Math.round((Date.now()-startedAt)/60000));
+  $("spot").innerHTML = `<h2>⭐ LEADERBOARD CHECK ⭐</h2>` +
+    (top.length ? `<div class="podium">${order.map(card).join("")}</div>` : `<div class="stats">No points yet... the crown is up for grabs! 👑</div>`) +
+    `<div class="stats">👥 ${seen.size} players tonight · 🎮 ${roundNo} round${roundNo>1?"s":""} · ⏱️ ${mins} min</div><div class="next">Next round starting soon — new music, new look! 🔥</div>`;
+  $("spot").classList.add("show"); confetti(); sfx.correct();
+  HOST.intermission(top.map(([id,s])=>s.name), seen.size);
+  setTimeout(()=>{ nextTheme(); nextTrack(); }, 5000);
+  setTimeout(()=>{ $("spot").classList.remove("show"); startRound(); }, 13000);
+}
+
+// ===== Rotating colour themes =====
+const THEMES = [
+  {cy:"#25f4ee", pk:"#fe2c55", gd:"#ffd84a", a:"#fe2c5555", b:"#25f4ee44", c:"#7b3cff22"},
+  {cy:"#7CFF6B", pk:"#ff7a1a", gd:"#fff35c", a:"#ff7a1a55", b:"#7CFF6B33", c:"#00b3ff22"},
+  {cy:"#8ab4ff", pk:"#c04bff", gd:"#ffd84a", a:"#c04bff55", b:"#8ab4ff44", c:"#ff4bd222"},
+  {cy:"#ffd84a", pk:"#ff3b3b", gd:"#ffffff", a:"#ff3b3b55", b:"#ffd84a33", c:"#ff8a0022"},
+  {cy:"#5cf2ff", pk:"#2b7bff", gd:"#b6ff3c", a:"#2b7bff55", b:"#5cf2ff44", c:"#00ffa322"},
+];
+let themeI = 0;
+function nextTheme(){
+  themeI = (themeI + 1 + (Math.random()*(THEMES.length-1)|0)) % THEMES.length; const t = THEMES[themeI], r = document.documentElement.style;
+  r.setProperty("--cy", t.cy); r.setProperty("--pk", t.pk); r.setProperty("--gd", t.gd);
+  $("bg").style.background = `radial-gradient(circle at ${10+Math.random()*30|0}% ${5+Math.random()*20|0}%,${t.a},transparent 45%),radial-gradient(circle at ${60+Math.random()*30|0}% ${75+Math.random()*20|0}%,${t.b},transparent 45%),radial-gradient(circle at 50% 50%,${t.c},transparent 60%),#05060d`;
 }
 
 function drawBoard(hl){
@@ -292,16 +409,16 @@ function addGuess(name, text, ok){
 // timer loop: bar + auto hints + ticking
 setInterval(()=>{
   if(!open) return;
-  const el = (Date.now()-tStart)/1000, left = Math.max(0, 1 - el/ROUND_SECONDS);
+  const el = (Date.now()-tStart)/1000, left = Math.max(0, 1 - el/roundDur);
   $("timer").style.width = (left*100) + "%";
-  const remain = Math.ceil(ROUND_SECONDS-el);
+  const remain = Math.ceil(roundDur-el);
   $("secs").textContent = remain + "s"; $("secs").className = remain<=5 ? "urgent" : "";
-  const L = Math.min(LEVELS.length - 1, Math.floor(el / (ROUND_SECONDS * 0.92 / LEVELS.length)));
+  const L = Math.min(LEVELS.length - 1, Math.floor(el / (roundDur * 0.92 / LEVELS.length)));
   if(L !== level && picOK) drawPixel(L);
-  const want = el < ROUND_SECONDS*0.6 ? 1 : 1 + Math.floor((el - ROUND_SECONDS*0.6) / (ROUND_SECONDS*0.13));
+  const want = el < roundDur*0.6 ? 1 : 1 + Math.floor((el - roundDur*0.6) / (roundDur*0.13));
   while(revealed.size < want && revealed.size < current[1].replace(/ /g,"").length - 1) revealLetter();
   if(remain<=5 && remain>0 && remain!==lastTick){ lastTick=remain; sfx.tick(); }
-  if(el >= ROUND_SECONDS) endRound();
+  if(el >= roundDur) endRound();
 }, 100);
 
 // ===== Particles (confetti, hearts, sparkles) =====
@@ -358,26 +475,41 @@ function noise(t, dur, vol, freq, bus=musicBus){
 function kick(t){ const o=AC.createOscillator(),g=AC.createGain(); o.frequency.setValueAtTime(140,t);
   o.frequency.exponentialRampToValueAtTime(45,t+0.15); g.gain.setValueAtTime(0.8,t);
   g.gain.exponentialRampToValueAtTime(0.0001,t+0.25); o.connect(g); g.connect(musicBus); o.start(t); o.stop(t+0.3); }
-const BPM=96, STEP=60/BPM/2;
-const CHORDS=[[57,60,64],[53,57,60],[48,52,55],[55,59,62]];
-const MELODY=[76,null,74,72,null,72,74,null, 72,null,69,null,72,null,67,null, 67,null,69,72,null,74,72,null, 74,null,71,null,67,null,null,null];
+const PROGS = [
+  [[57,60,64],[53,57,60],[48,52,55],[55,59,62]],   // Am F C G
+  [[48,52,55],[55,59,62],[57,60,64],[53,57,60]],   // C G Am F
+  [[50,53,57],[46,50,53],[48,52,55],[45,48,52]],   // Dm Bb C Am
+  [[52,55,59],[48,52,55],[55,59,62],[50,54,57]],   // Em C G D
+  [[53,57,60],[55,59,62],[52,55,59],[57,60,64]],   // F G Em Am
+];
+const LEADS = ["square","triangle","sawtooth","sine"];
+let BPM=96, STEP=60/BPM/2, CHORDS=PROGS[0], MELODY=[], LEAD="square", ARP="triangle", trackI=0;
+function nextTrack(){
+  trackI = (trackI + 1 + (Math.random()*(PROGS.length-1)|0)) % PROGS.length;
+  CHORDS = PROGS[trackI]; BPM = 88 + (Math.random()*36|0); STEP = 60/BPM/2;
+  LEAD = LEADS[Math.random()*LEADS.length|0]; ARP = Math.random()<.5 ? "triangle" : "sine";
+  MELODY = []; for(let i=0;i<32;i++){ const ch = CHORDS[Math.floor(i/8)%4];
+    MELODY.push(Math.random() < (i%2 ? .35 : .7) ? ch[Math.random()*3|0] + 12 + (Math.random()<.3?12:0) : null); }
+}
+nextTrack(); CHORDS = PROGS[0];
 let step=0, nextT=0;
 function scheduler(){
   if(AC.state!=="running"){ nextT=0; return; }
   if(!nextT) nextT=AC.currentTime+0.1;
   while(nextT < AC.currentTime+0.3){
     const bar=Math.floor(step/8)%4, s8=step%8, ch=CHORDS[bar];
-    tone(ch[s8%3]+12, nextT, STEP*1.6, "triangle", 0.12);
+    tone(ch[s8%3]+12, nextT, STEP*1.6, ARP, 0.12);
     if(s8===0||s8===4) tone(ch[0]-12, nextT, STEP*3.5, "sine", 0.35);
     if(s8===0||s8===5) kick(nextT);
     if(s8===2||s8===6) noise(nextT, 0.12, 0.25, 1500);
     noise(nextT, 0.03, 0.06, 7000);
-    const m=MELODY[step%32]; if(m && Math.floor(step/32)%2===1) tone(m, nextT, STEP*1.8, "square", 0.05);
+    const m=MELODY[step%32]; if(m && Math.floor(step/32)%2===1) tone(m, nextT, STEP*1.8, LEAD, LEAD==="sawtooth"?0.035:0.05);
     nextT+=STEP; step++;
   }
 }
 setInterval(scheduler, 50);
 const sfx = {
+  mode(){ const t=AC.currentTime; [60,64,67,72,76].forEach((n,i)=>tone(n,t+i*0.06,0.3,"square",0.2,sfxBus)); noise(t,0.5,0.3,500,sfxBus); },
   newFlag(){ const t=AC.currentTime; noise(t,0.35,0.35,800,sfxBus); tone(60,t,0.3,"sine",0.25,sfxBus,72); },
   tick(){ tone(84,AC.currentTime,0.06,"square",0.15,sfxBus); },
   correct(){ const t=AC.currentTime; [72,76,79,84].forEach((n,i)=>tone(n,t+i*0.08,0.35,"triangle",0.4,sfxBus)); },
@@ -388,58 +520,86 @@ const sfx = {
 };
 
 
-// ===== AI HOST: talks to viewers (free, uses the PC's built-in voices) =====
+// ===== AI HOST: talks to viewers. Uses the bridge program's Windows voices when it's running,
+// otherwise the browser's own voice (if the streaming app supports it). =====
+let sock = null, bridgeTTS = false;
 const HOST = (()=>{
-  const ok = "speechSynthesis" in window;
-  let voice = null, queue = [], lastSpoke = 0, lastChat = Date.now(), leader = null;
-  const pick = a => a[Math.random()*a.length|0];
-  function chooseVoice(){
-    if(!ok) return; const v = speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));
-    voice = v.find(v=>/natural|neural|online/i.test(v.name)) || v.find(v=>/aria|jenny|guy|zira|david|google uk|google us/i.test(v.name)) || v[0] || null;
-  }
-  if(ok){ chooseVoice(); speechSynthesis.onvoiceschanged = chooseVoice; }
+  const web = "speechSynthesis" in window;
+  let voice = null, queue = [], lastSpoke = 0, lastChat = Date.now(), leader = null, speaking = false, recent = [];
+  // pick a line we haven't used recently, so it never sounds like a loop
+  const pick = a => { const fresh = a.filter(x=>!recent.includes(x)); const x = (fresh.length?fresh:a)[Math.random()*(fresh.length?fresh:a).length|0];
+    recent.push(x); if(recent.length > 40) recent.shift(); return x; };
+  function chooseVoice(){ if(!web) return; const v = speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));
+    voice = v.find(v=>/natural|neural|online/i.test(v.name)) || v[0] || null; }
+  if(web){ chooseVoice(); speechSynthesis.onvoiceschanged = chooseVoice; }
   function clean(n){ n = String(n||"").normalize("NFKD").replace(/[^\p{L}\p{N} ]/gu," ").replace(/\s+/g," ").trim();
     if(!n || n.length < 2) return "mystery player"; return n.length > 16 ? n.slice(0,16) : n; }
   function duck(on){ try{ musicBus.gain.setTargetAtTime(on ? MUSIC_VOL*0.35 : MUSIC_VOL, AC.currentTime, 0.15); }catch(e){} }
-  function pump(){
-    if(!ok || speechSynthesis.speaking || !queue.length) return;
-    queue.sort((a,b)=>b.pri-a.pri); const {text} = queue.shift();
+  function webSpeak(text, role){
     const u = new SpeechSynthesisUtterance(text); if(voice) u.voice = voice;
-    u.rate = 1.08; u.pitch = 1.05; u.volume = 1;
-    u.onstart = ()=>duck(true); u.onend = u.onerror = ()=>{ duck(false); setTimeout(pump, 250); };
-    lastSpoke = Date.now(); speechSynthesis.speak(u);
+    u.rate = role==="hype" ? 1.18 : 1.05; u.pitch = role==="hype" ? 1.2 : 1.0;
+    u.onstart = ()=>duck(true); u.onend = u.onerror = ()=>{ duck(false); speaking=false; setTimeout(pump, 250); };
+    speaking = true; speechSynthesis.speak(u);
   }
-  // pri: 3 must say, 2 important, 1 nice-to-have (dropped if busy)
-  function say(text, pri=1){
-    if(!ok) return;
-    if(pri === 1 && (speechSynthesis.speaking || queue.length)) return;
-    queue = queue.filter(q=>q.pri >= 2 || pri < 2); if(queue.length > 3) queue.length = 3;
-    queue.push({text, pri}); pump();
+  function pump(){
+    if(speaking || !queue.length) return;
+    queue.sort((a,b)=>b.pri-a.pri); const {text, role} = queue.shift(); lastSpoke = Date.now();
+    if(bridgeTTS && sock && sock.readyState === 1){ speaking = true; sock.send(JSON.stringify({say:text, role}));
+      setTimeout(()=>{ speaking=false; pump(); }, 900 + text.length*65); }      // rough speaking time
+    else if(web) webSpeak(text, role);
   }
-  setInterval(()=>{                      // keep chat alive when it goes quiet
-    if(!open || Date.now()-lastChat < 25000 || Date.now()-lastSpoke < 15000) return;
-    say(pick(["Chat is quiet! Type your guess, even a wild one, early guesses get the most points!",
-      "Come on chat, I know someone knows this one. Type it in!",
-      "Don't be shy! Drop a guess in the chat and get on the leaderboard!",
-      "New here? Just type what you think it is. Fastest guess wins!"]));
-  }, 5000);
+  // pri: 3 must say, 2 important, 1 nice-to-have (dropped if busy). role: host / hype
+  function say(text, pri=1, role="host"){
+    if(pri === 1 && (speaking || queue.length)) return;
+    queue = queue.filter(q=>q.pri >= 2); if(queue.length > 2) queue.length = 2;
+    queue.push({text, pri, role}); pump();
+  }
+  setInterval(()=>{                                     // banter when chat goes quiet
+    if(!open || Date.now()-lastChat < 22000 || Date.now()-lastSpoke < 14000) return;
+    say(pick(["Chat is quiet! Even a wild guess counts. Type it in!", "Come on chat, I know someone knows this one!",
+      "Don't be shy! Drop a guess and get on the leaderboard!", "New here? Just type what you think it is. Fastest guess wins!",
+      "The blurrier it is, the more points you get. Take a risk!", "Tap the screen if you're enjoying this! Likes keep the party going!",
+      "Who's going to steal the crown tonight?", "Remember, you can start a message with a dot and I'll read it out!",
+      "Somebody type something, I'm getting lonely up here!", "If you think you know it, say it! Wrong answers cost nothing!",
+      "Hit follow so you don't miss the next game!", "Is anyone actually good at this? Prove it!"]), 1);
+  }, 4000);
+  const n = clean;
   return {
-    chat(d, isNew){ lastChat = Date.now(); if(isNew && Math.random() < .7)
-      say(pick([`Welcome ${clean(d.nickname)}! Type what you think it is!`, `Hey ${clean(d.nickname)}, welcome in! Get guessing!`,
-                `${clean(d.nickname)} just joined the race!`, `Yo ${clean(d.nickname)}! Good luck!`])); },
-    round(type, n){ say(n % 5 === 0 ? `Round ${n}! Leaderboard check, who's catching up?` :
-      pick(type==="flag" ? ["New flag! What country is this?", "Here comes a flag. Guess early for big points!", "Flag time! Which country?"]
-                         : ["New animal! What is it?", "Animal round! Can you tell what it is?", "Mystery animal. Guess it while it's blurry!"]), 1); },
-    first(name, secs, pts, streak){ const n = clean(name);
-      if(streak >= 3) say(pick([`${n} is on fire! ${streak} in a row!`, `${streak} in a row for ${n}! Somebody stop them!`]), 2);
-      else say(pick([`${n} got it first! Plus ${pts}!`, `Wow, ${n} in ${secs.toFixed(0)} seconds!`, `${n} is fast! ${pts} points!`,
-                     `First blood to ${n}!`]), 2); },
-    leader(id, name){ if(leader && leader !== id) say(`${clean(name)} takes the lead!`, 2); leader = id; },
-    reveal(answer, count){ say(count === 0 ? pick([`Nobody got it! It was ${answer}.`, `Too hard? It was ${answer}!`])
-      : count === 1 ? `It was ${answer}!` : pick([`It was ${answer}! ${count} of you got it.`, `${answer}! Nice one, ${count} correct!`]), 2); },
-    gift(d){ say(pick([`Thank you ${clean(d.nickname)} for the ${d.giftName || "gift"}! Here's a letter!`,
-      `${clean(d.nickname)}, you legend! Thanks for the ${d.giftName || "gift"}!`, `Big love to ${clean(d.nickname)} for the gift!`]), 3); },
-    follow(d){ say(pick([`Thanks for the follow, ${clean(d.nickname)}!`, `${clean(d.nickname)} just followed! Welcome to the team!`]), 2); },
+    connected(){ speaking = false; },
+    chat(d, isNew){ lastChat = Date.now(); if(isNew && Math.random() < .75)
+      say(pick([`Welcome ${n(d.nickname)}! Type what you think it is!`, `Hey ${n(d.nickname)}, welcome in! Get guessing!`,
+        `${n(d.nickname)} just joined the race!`, `Yo ${n(d.nickname)}! Good luck!`, `Look who's here, it's ${n(d.nickname)}!`,
+        `${n(d.nickname)} has entered the game!`, `Welcome ${n(d.nickname)}, the blurrier the guess, the bigger the points!`])); },
+    round(type, num){ if(num % 6 === 0) say(pick([`Round ${num}! Who's catching up?`, `Round ${num} already! Keep those guesses coming!`]), 1);
+      else say(pick(CATS[type].say), 1); },
+    mode(k){ const L = {
+        speed:["Speed round! Sixteen seconds only! Go go go!", "Speed round! No time to think!", "Quick! It's a speed round!"],
+        double:["Double points! Every point counts twice this round!", "Double points round! Huge chance to climb the board!"],
+        sudden:["Sudden death! Only the first correct answer gets the big points!", "Sudden death! Be first or be forgotten!"],
+        hard:["Hard mode! This one starts super blurry. Three bonus points if you get it!", "Hard mode activated! Good luck everyone!"]}[k];
+      if(L) say(pick(L), 3, "hype"); },
+    first(name, secs, pts, streak){
+      if(streak >= 5) say(pick([`${n(name)} is unstoppable! ${streak} in a row!`, `Somebody stop ${n(name)}! That's ${streak} straight!`]), 2, "hype");
+      else if(streak >= 3) say(pick([`${n(name)} is on fire! ${streak} in a row!`, `${streak} in a row for ${n(name)}!`, `Hat trick for ${n(name)}!`]), 2, "hype");
+      else if(secs < 4) say(pick([`What! ${n(name)} got that in ${Math.max(1,Math.round(secs))} seconds!`, `Lightning fast, ${n(name)}!`, `How did ${n(name)} see that?!`]), 2, "hype");
+      else say(pick([`${n(name)} got it first! Plus ${pts}!`, `${n(name)} takes it! ${pts} points!`, `First blood to ${n(name)}!`,
+        `Nice one ${n(name)}!`, `${n(name)} is too good!`, `Big brain move from ${n(name)}!`, `${n(name)} cracked it!`]), 2); },
+    leader(id, name){ if(leader && leader !== id) say(pick([`${n(name)} takes the lead!`, `New leader! ${n(name)} is number one!`, `${n(name)} jumps to the top of the board!`]), 2, "hype"); leader = id; },
+    reveal(answer, count){
+      if(count === 0) say(pick([`Nobody got it! It was ${answer}.`, `Too hard? It was ${answer}!`, `Unlucky chat, it was ${answer}.`, `It was ${answer}! Did anyone even try?`]), 2);
+      else if(count === 1) say(pick([`It was ${answer}!`, `${answer}! Only one of you got it.`, `The answer was ${answer}!`]), 2);
+      else say(pick([`It was ${answer}! ${count} of you got it.`, `${answer}! Nice one, ${count} correct!`, `${count} people knew it was ${answer}!`]), 2); },
+    intermission(names, players){
+      if(names.length) say(pick([`Leaderboard check! ${n(names[0])} is on top!`, `Time for a break! ${n(names[0])} leads the pack!`,
+        `Let's look at the leaderboard! Can anyone catch ${n(names[0])}?`]) + (names[1] ? ` ${n(names[1])} is right behind!` : "") +
+        pick([` ${players} players tonight, let's go!`, " New music, new colours, let's keep going!", " Keep guessing to climb the board!"]), 3, "hype");
+      else say(`Leaderboard check! Nobody has points yet, so the crown is up for grabs!`, 3, "hype"); },
+    gift(d){ say(pick([`Thank you ${n(d.nickname)} for the ${d.giftName || "gift"}! Here's a letter!`,
+      `${n(d.nickname)}, you legend! Thanks for the ${d.giftName || "gift"}!`, `Big love to ${n(d.nickname)} for the gift!`,
+      `${n(d.nickname)} sent a ${d.giftName || "gift"}! Everyone gets a free letter!`, `Woah! Thank you ${n(d.nickname)}!`]), 3, "hype"); },
+    follow(d){ say(pick([`Thanks for the follow, ${n(d.nickname)}!`, `${n(d.nickname)} just followed! Welcome to the team!`,
+      `${n(d.nickname)} hit follow! You're a real one!`]), 2); },
+    tts(on){ duck(on); },
   };
 })();
 
@@ -465,12 +625,15 @@ function onLike(){ if(Math.random()<.3) burst("❤️", 2); }
 function connect(){
   let ws;
   try { ws = new WebSocket(WS_URL); } catch(e){ return setTimeout(connect, 3000); }
+  sock = ws;
   ws.onopen = ()=> $("status").textContent = "🟢 live";
-  ws.onclose = ()=> { $("status").textContent = "⚪ waiting…"; setTimeout(connect, 3000); };
+  ws.onclose = ()=> { bridgeTTS = false; $("status").textContent = "⚪ waiting…"; setTimeout(connect, 3000); };
   ws.onmessage = m => {
     let msg; try { msg = JSON.parse(m.data); } catch(e){ return; }
     const ev = msg.event, d = msg.data;
-    if(ev === "chat") onChat(d);
+    if(ev === "bridge"){ bridgeTTS = !!(d && d.tts); HOST.connected(); }
+    else if(ev === "tts") HOST.tts(d && d.speaking);
+    else if(ev === "chat") onChat(d);
     else if(ev === "gift") onGift(d);
     else if(ev === "follow") onFollow(d);
     else if(ev === "like") onLike(d);
