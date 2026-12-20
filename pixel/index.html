@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pixel Race - TikTok LIVE</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{--u:min(1vh,1.78vw);--cy:#25f4ee;--pk:#fe2c55;--gd:#ffd84a}
+  html,body{width:100%;height:100%;overflow:hidden;background:#05060d;font-family:"Segoe UI","Arial Black",Arial,sans-serif;color:#fff}
+  /* animated background */
+  #bg{position:absolute;inset:0;overflow:hidden;background:#05060d}
+  #bg{background:radial-gradient(circle at 15% 10%,#fe2c5555,transparent 45%),radial-gradient(circle at 85% 90%,#25f4ee44,transparent 45%),radial-gradient(circle at 50% 50%,#7b3cff22,transparent 60%),#05060d}
+  canvas#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+
+  #app{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:calc(var(--u)*2.5) 4vw;z-index:2}
+  #app>*{flex-shrink:0}
+  /* title */
+  h1{white-space:nowrap;font-size:calc(var(--u)*5.4);font-weight:900;letter-spacing:.03em;line-height:1;font-style:italic}
+  h1 .c{color:var(--cy);text-shadow:0 0 calc(var(--u)*2) var(--cy),.4vh .4vh 0 var(--pk)}
+  h1 .w{color:#fff;text-shadow:0 0 calc(var(--u)*2) #fff8}
+  h1 .p{color:var(--pk);text-shadow:0 0 calc(var(--u)*2) var(--pk),-.4vh .4vh 0 var(--cy)}
+  @keyframes glow{50%{filter:brightness(1.35) drop-shadow(0 0 calc(var(--u)*1) #fff6)}}
+  .chips{display:flex;gap:calc(var(--u)*1);margin-top:calc(var(--u)*1.3)}
+  .chip{font-size:calc(var(--u)*1.9);font-weight:800;padding:calc(var(--u)*.5) calc(var(--u)*1.5);border-radius:99px;
+        background:#ffffff14;border:1px solid #ffffff30;white-space:nowrap}
+  .chip b{color:var(--cy)}
+  .cta{white-space:nowrap;margin-top:calc(var(--u)*1);font-size:calc(var(--u)*1.9);font-weight:700;opacity:.9;animation:bob 1.6s ease-in-out infinite}
+  @keyframes bob{50%{transform:translateY(-.4vh)}}
+
+  /* flag */
+  #stage{position:relative;margin-top:calc(var(--u)*2);width:min(88vw,calc(var(--u)*62));height:calc(var(--u)*34);
+         display:flex;align-items:center;justify-content:center;perspective:calc(var(--u)*80)}
+  #flagcard{position:relative;max-width:100%;max-height:100%;display:flex}
+  #flag{max-width:min(88vw,calc(var(--u)*62));max-height:calc(var(--u)*34);image-rendering:pixelated;border-radius:calc(var(--u)*1.6);display:block;
+        box-shadow:0 0 0 calc(var(--u)*.5) #ffffff30,0 calc(var(--u)*2) calc(var(--u)*6) #000c,0 0 calc(var(--u)*6) #25f4ee55}
+  #flagcard::after{content:"";position:absolute;inset:0;border-radius:calc(var(--u)*1.6);
+        background:linear-gradient(110deg,transparent 35%,#ffffff55 50%,transparent 65%);background-size:250% 100%;animation:shine 3.5s ease-in-out infinite}
+  @keyframes shine{0%{background-position:150% 0}60%,100%{background-position:-60% 0}}
+  .drop{animation:drop .7s cubic-bezier(.2,1.4,.4,1)}
+  @keyframes drop{0%{transform:translateY(-60%) rotateX(70deg) scale(.6);opacity:0}100%{transform:none;opacity:1}}
+  #level{position:absolute;top:calc(var(--u)*-1.2);right:calc(var(--u)*-1.2);z-index:2;font-size:calc(var(--u)*2.2);font-weight:900;
+         padding:calc(var(--u)*.6) calc(var(--u)*1.4);border-radius:99px;background:var(--pk);box-shadow:0 0 0 3px #fff3}
+  #cat{position:absolute;top:calc(var(--u)*-1.2);left:calc(var(--u)*-1.2);z-index:2;font-size:calc(var(--u)*2.2);font-weight:900;
+         padding:calc(var(--u)*.6) calc(var(--u)*1.4);border-radius:99px;background:#7b3cff;box-shadow:0 0 0 3px #fff3}
+  .shake{animation:shake .45s}
+  @keyframes shake{20%,60%{transform:translateX(-1.5vh)}40%,80%{transform:translateX(1.5vh)}}
+
+  /* hint + timer */
+  #hint{margin-top:calc(var(--u)*2);width:min(92vw,calc(var(--u)*66));font-size:calc(var(--u)*4);font-weight:900;letter-spacing:.12em;
+        font-family:Consolas,"Courier New",monospace;text-align:center;line-height:1.25;display:flex;flex-wrap:wrap;justify-content:center;column-gap:1.1em;
+        text-shadow:0 0 calc(var(--u)*1.5) #25f4ee99}
+  #hint .w{white-space:nowrap}
+  #hint .r{color:var(--gd);text-shadow:0 0 calc(var(--u)*1.5) var(--gd)}
+  #hint.answer{color:var(--gd);animation:slam .5s cubic-bezier(.2,1.6,.4,1)}
+  @keyframes slam{0%{transform:scale(2.2);opacity:0}100%{transform:scale(1);opacity:1}}
+  #timerwrap{margin-top:calc(var(--u)*1.4);width:min(88vw,calc(var(--u)*62));display:flex;align-items:center;gap:calc(var(--u)*1.2)}
+  #timerbar{flex:1;height:calc(var(--u)*1.6);background:#ffffff18;border-radius:99px;overflow:hidden;box-shadow:inset 0 0 0 1px #ffffff22}
+  #timer{height:100%;width:100%;border-radius:99px;background:linear-gradient(90deg,var(--cy),#7b3cff,var(--pk));box-shadow:0 0 calc(var(--u)*2) var(--cy)}
+  #secs{font-size:calc(var(--u)*3);font-weight:900;min-width:calc(var(--u)*5);text-align:right;font-variant-numeric:tabular-nums}
+  #secs.urgent{color:var(--pk);animation:pulse .5s ease-in-out infinite alternate}
+  @keyframes pulse{to{transform:scale(1.25);text-shadow:0 0 calc(var(--u)*2) var(--pk)}}
+
+  /* result */
+  #result{margin-top:calc(var(--u)*1.2);height:calc(var(--u)*8.5);width:min(92vw,calc(var(--u)*66));display:flex;align-items:center;justify-content:center}
+  .win{display:flex;align-items:center;gap:calc(var(--u)*1.5);padding:calc(var(--u)*1) calc(var(--u)*2.5);border-radius:99px;
+       background:linear-gradient(90deg,#25f4ee33,#fe2c5533);border:2px solid var(--gd);box-shadow:0 0 calc(var(--u)*3) #ffd84a88;
+       font-size:calc(var(--u)*2.7);font-weight:900;animation:slam .5s cubic-bezier(.2,1.6,.4,1);max-width:100%}
+  .win img,.av{width:calc(var(--u)*6);height:calc(var(--u)*6);border-radius:50%;border:3px solid var(--gd);object-fit:cover;flex-shrink:0}
+  .win .t{color:var(--gd)} .win .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .streak{color:#ff8a3d;font-size:.85em}
+  .lose{font-size:calc(var(--u)*2.8);font-weight:900;color:#ffb347;text-shadow:0 0 calc(var(--u)*2) #ff6a00}
+
+  /* guesses feed */
+  #feed{margin-top:calc(var(--u)*.8);width:min(88vw,calc(var(--u)*62));height:calc(var(--u)*4.2);display:flex;gap:calc(var(--u)*.8);
+        overflow:hidden;justify-content:center;flex-wrap:nowrap}
+  .g{font-size:calc(var(--u)*1.6);padding:calc(var(--u)*.6) calc(var(--u)*1.3);border-radius:99px;background:#ffffff12;white-space:nowrap;
+     animation:pop .35s cubic-bezier(.2,1.6,.4,1);max-width:48%;overflow:hidden;flex-shrink:0;text-overflow:ellipsis;height:fit-content}
+  .g.ok{background:#7CFF6B33;border:1px solid #7CFF6B;font-weight:800}
+  .g.no{opacity:.65;text-decoration:line-through;text-decoration-color:var(--pk)}
+  @keyframes pop{from{transform:scale(.3);opacity:0}}
+
+  /* board */
+  #board{margin-top:auto;margin-bottom:calc(var(--u)*1);width:min(88vw,calc(var(--u)*62));border-radius:calc(var(--u)*2.2);
+         padding:calc(var(--u)*1.5) calc(var(--u)*2.2);background:linear-gradient(160deg,#ffffff16,#ffffff06);
+         border:1px solid #ffffff2a;box-shadow:0 calc(var(--u)*1) calc(var(--u)*4) #0008}
+  #board h2{font-size:calc(var(--u)*2.5);margin-bottom:calc(var(--u)*.8);display:flex;justify-content:space-between;align-items:center}
+  #board h2 span{background:linear-gradient(90deg,var(--cy),var(--pk));-webkit-background-clip:text;color:transparent}
+  #board h2 small{font-size:.65em;opacity:.6;font-weight:600}
+  .row{display:flex;align-items:center;gap:calc(var(--u)*1.2);font-size:calc(var(--u)*2.3);padding:calc(var(--u)*.45) calc(var(--u)*.6);
+       border-radius:calc(var(--u)*1);transition:background .3s}
+  .row:first-child{background:linear-gradient(90deg,#ffd84a33,transparent)}
+  .row .av{width:calc(var(--u)*3.6);height:calc(var(--u)*3.6);border-width:2px}
+  .row .rk{width:calc(var(--u)*3.2);text-align:center;font-weight:900}
+  .row .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;font-weight:700}
+  .row .t{flex-shrink:0;color:var(--cy);font-weight:900;font-variant-numeric:tabular-nums}
+  .row .p{flex-shrink:0;opacity:.7;font-size:.8em;width:calc(var(--u)*5.5);text-align:right}
+  .row.new{animation:flash 1.2s}
+  @keyframes flash{0%,40%{background:#ffd84a66}}
+  .empty{font-size:calc(var(--u)*2.1);opacity:.8;text-align:center;padding:calc(var(--u)*1) 0}
+
+  #toast{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%) scale(0);z-index:6;padding:calc(var(--u)*1.8) calc(var(--u)*3.5);
+         border-radius:calc(var(--u)*2.5);font-size:calc(var(--u)*3);font-weight:900;text-align:center;max-width:90vw;
+         background:linear-gradient(135deg,var(--pk),#7b3cff);box-shadow:0 0 calc(var(--u)*5) #fe2c55aa;transition:transform .35s cubic-bezier(.2,1.6,.4,1)}
+  #toast.show{transform:translate(-50%,-50%) scale(1)}
+  #status{position:absolute;bottom:.4vh;right:2vw;font-size:calc(var(--u)*1.2);opacity:.4;z-index:3}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<canvas id="fx"></canvas>
+<div id="app">
+  <h1><span class="c">PIXEL</span> <span class="p">RACE</span></h1>
+  <div class="chips"><div class="chip">ROUND <b id="round">1</b></div><div class="chip">🔥 <b id="streakChip">—</b></div><div class="chip">👥 <b id="players">0</b> playing</div></div>
+  <div class="cta">💬 Guess early = more points! 🧩</div>
+  <div id="stage"><div id="flagcard"><canvas id="flag" width="640" height="427"></canvas><div id="cat"></div><div id="level"></div></div></div>
+  <div id="hint"></div>
+  <div id="timerwrap"><div id="timerbar"><div id="timer"></div></div><div id="secs"></div></div>
+  <div id="result"></div>
+  <div id="feed"></div>
+  <div id="board"><h2><span>🏆 TOP 5</span><small>fastest · points</small></h2><div id="rows"></div></div>
+</div>
+<div id="toast"></div>
+<div id="status">connecting…</div>
+<script>
+// ===== Settings =====
+const ROUND_SECONDS = 30;     // time to guess each flag
+const REVEAL_SECONDS = 5;     // time the answer stays on screen
+const WS_URL = "ws://localhost:21213/"; // TikFinity Desktop event feed
+
+// [flag code, name, ...other accepted answers]
+const C = [
+["gb","United Kingdom","uk","britain","great britain","england"],["us","United States","usa","america","united states of america"],
+["fr","France"],["de","Germany","deutschland"],["it","Italy"],["es","Spain"],["pt","Portugal"],["nl","Netherlands","holland"],
+["be","Belgium"],["ch","Switzerland"],["at","Austria"],["ie","Ireland"],["se","Sweden"],["no","Norway"],["dk","Denmark"],
+["fi","Finland"],["is","Iceland"],["pl","Poland"],["cz","Czechia","czech republic"],["sk","Slovakia"],["hu","Hungary"],
+["ro","Romania"],["bg","Bulgaria"],["gr","Greece"],["hr","Croatia"],["rs","Serbia"],["si","Slovenia"],["ua","Ukraine"],
+["ee","Estonia"],["lv","Latvia"],["lt","Lithuania"],["al","Albania"],["mt","Malta"],["cy","Cyprus"],["tr","Turkey","turkiye"],
+["ca","Canada"],["mx","Mexico"],["br","Brazil","brasil"],["ar","Argentina"],["cl","Chile"],["co","Colombia"],["pe","Peru"],
+["ve","Venezuela"],["uy","Uruguay"],["py","Paraguay"],["bo","Bolivia"],["ec","Ecuador"],["cu","Cuba"],["jm","Jamaica"],
+["pa","Panama"],["cr","Costa Rica"],["do","Dominican Republic"],["ht","Haiti"],["jp","Japan"],["cn","China"],
+["kr","South Korea","korea"],["in","India"],["pk","Pakistan"],["bd","Bangladesh"],["lk","Sri Lanka"],["np","Nepal"],
+["th","Thailand"],["vn","Vietnam"],["ph","Philippines"],["id","Indonesia"],["my","Malaysia"],["sg","Singapore"],
+["mn","Mongolia"],["kz","Kazakhstan"],["sa","Saudi Arabia"],["ae","United Arab Emirates","uae"],["qa","Qatar"],
+["il","Israel"],["jo","Jordan"],["lb","Lebanon"],["iq","Iraq"],["ir","Iran"],["af","Afghanistan"],["eg","Egypt"],
+["ma","Morocco"],["dz","Algeria"],["tn","Tunisia"],["ng","Nigeria"],["gh","Ghana"],["ke","Kenya"],["et","Ethiopia"],
+["za","South Africa"],["sn","Senegal"],["cm","Cameroon"],["tz","Tanzania"],["ug","Uganda"],["rw","Rwanda"],
+["ci","Ivory Coast","cote d'ivoire","cote divoire"],["au","Australia"],["nz","New Zealand"],
+["fj","Fiji"],["pg","Papua New Guinea"],["ru","Russia"],["by","Belarus"],["ge","Georgia"],["am","Armenia"],["az","Azerbaijan"]
+];
+
+// animals: [twemoji code, name, ...other answers]
+const A = [["1f981","Lion"],["1f405","Tiger"],["1f418","Elephant"],["1f992","Giraffe"],["1f993","Zebra"],["1f412","Monkey"],
+["1f98d","Gorilla"],["1f43c","Panda"],["1f428","Koala"],["1f998","Kangaroo"],["1f427","Penguin"],["1f989","Owl"],["1f985","Eagle"],
+["1f99c","Parrot"],["1f9a9","Flamingo"],["1f99a","Peacock"],["1f42c","Dolphin"],["1f40b","Whale"],["1f988","Shark"],["1f419","Octopus"],
+["1f980","Crab"],["1f422","Turtle","tortoise"],["1f40a","Crocodile","alligator","croc"],["1f40d","Snake"],["1f438","Frog"],["1f407","Rabbit","bunny"],
+["1f98a","Fox"],["1f43a","Wolf"],["1f43b","Bear"],["1f416","Pig"],["1f404","Cow"],["1f40e","Horse"],["1f411","Sheep"],["1f414","Chicken","hen"],
+["1f986","Duck"],["1f408","Cat"],["1f415","Dog"],["1f401","Mouse","rat"],["1f994","Hedgehog"],["1f987","Bat"],["1f98b","Butterfly"],
+["1f41d","Bee"],["1f40c","Snail"],["1f42b","Camel"],["1f98f","Rhino","rhinoceros"],["1f99b","Hippo","hippopotamus"],["1f9a5","Sloth"],
+["1f9a6","Otter"],["1f999","Llama","alpaca"],["1f984","Unicorn"]];
+let deckA = [], curType = "flag";
+const norm = s => (s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z ]/g,"").replace(/\s+/g," ").trim();
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const scores = {};            // uniqueId -> {name, pic, pts, best}
+const seen = new Set();       // everyone who has guessed
+let lastTick = 0, current, answers, revealed, roundNo = 0, tStart, open = false, deck = [];
+let streakId = null, streakN = 0;
+
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function nextCountry(){ if(!deck.length) deck = shuffle([...C]); return deck.pop(); }
+deck = shuffle([...C]);
+
+function hintHTML(){
+  let i=0; return current[1].split(" ").map(w=>{const out=[...w].map(ch=>{const r=revealed.has(i)?`<span class="r">${ch.toUpperCase()}</span>`:"_";i++;return r}).join(" ");i++;return `<span class="w">${out}</span>`}).join("");
+}
+function revealLetter(){
+  const name = current[1], hidden = [...name].map((c,i)=>i).filter(i=>name[i]!==" " && !revealed.has(i));
+  if(hidden.length > 1){ revealed.add(hidden[Math.random()*hidden.length|0]); $("hint").innerHTML = hintHTML(); }
+}
+
+function startRound(){
+  curType = Math.random() < 0.5 ? "flag" : "animal";
+  if(curType === "flag") current = nextCountry();
+  else { if(!deckA.length) deckA = shuffle([...A]); current = deckA.pop(); }
+  roundNo++;
+  answers = new Set(current.slice(1).map(norm));
+  revealed = new Set([0]);
+  $("round").textContent = roundNo;
+  const card = $("flagcard"); card.className = "";
+  $("cat").textContent = curType === "flag" ? "🏳️ FLAG" : "🐾 ANIMAL";
+  loadPic(curType === "flag" ? "https://flagcdn.com/w640/" + current[0] + ".png"
+                             : "https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/" + current[0] + ".png");
+  void card.offsetWidth; card.className = "drop";
+  $("hint").className = ""; $("hint").innerHTML = hintHTML();
+  $("result").innerHTML = ""; $("feed").innerHTML = "";
+  roundCorrect = new Map(); tStart = Date.now(); open = true; lastTick = 0; sfx.newFlag();
+}
+
+// ===== Pixel reveal =====
+const LEVELS = [4,6,8,11,15,20,28,40,60];          // blocks across, from blurry to sharp
+let pic = null, picOK = false, level = -1;
+const small = document.createElement("canvas"), sctx = small.getContext("2d");
+function loadPic(url){
+  pic = new Image(); picOK = false; level = -1; const me = pic;
+  pic.onload = () => { if(me === pic){ picOK = true; drawPixel(0); } };
+  pic.src = url; drawPixel(0);
+}
+function drawPixel(L){
+  const cv = $("flag"), cx2 = cv.getContext("2d");
+  const ar = picOK ? pic.naturalHeight / pic.naturalWidth : (curType === "flag" ? 2/3 : 1);
+  const W = 640, H = Math.round(640 * ar);
+  if(cv.height !== H) cv.height = H;
+  level = L;
+  $("level").textContent = L >= LEVELS.length ? "✨ REVEALED" : `+${pointsFor(L)} pts`;
+  cx2.fillStyle = "#11131f"; cx2.fillRect(0,0,W,H);
+  if(!picOK) return;
+  if(curType === "animal"){ cx2.fillStyle = "#fff"; cx2.fillRect(0,0,W,H); }
+  if(L >= LEVELS.length){ cx2.imageSmoothingEnabled = true; cx2.drawImage(pic,0,0,W,H); return; }
+  const bw = LEVELS[L], bh = Math.max(1, Math.round(bw * ar));
+  small.width = bw; small.height = bh;
+  if(curType === "animal"){ sctx.fillStyle = "#fff"; sctx.fillRect(0,0,bw,bh); }
+  sctx.imageSmoothingEnabled = true; sctx.drawImage(pic,0,0,bw,bh);
+  cx2.imageSmoothingEnabled = false; cx2.drawImage(small,0,0,bw,bh,0,0,W,H);
+}
+function pointsFor(L){ return Math.max(1, 10 - L); }
+
+let roundCorrect = new Map();   // id -> secs, this round
+let prevCorrect = new Set();    // ids correct last round (for streaks)
+const streaks = {};
+
+function recordCorrect(d){
+  const id = d.uniqueId || d.nickname; if(!id || roundCorrect.has(id)) return;
+  const secs = (Date.now()-tStart)/1000;
+  roundCorrect.set(id, secs);
+  const s = scores[id] = scores[id] || {name: d.nickname || id, pts: 0, best: Infinity};
+  s.name = d.nickname || id; s.pic = d.profilePictureUrl || s.pic;
+  const first = roundCorrect.size === 1;
+  const gained = pointsFor(Math.min(level, LEVELS.length)) + (first ? 2 : 0);   // blurrier = more points, +2 for first
+  s.pts += gained;
+  s.best = Math.min(s.best, secs);
+  streaks[id] = prevCorrect.has(id) ? (streaks[id]||1)+1 : 1;
+  const st = streaks[id], stk = st >= 3 ? ` <span class="streak">🔥 ON FIRE x${st}</span>` : st === 2 ? ` <span class="streak">🔥 x2</span>` : "";
+  const top = Math.max(...Object.values(streaks).map((v,i)=>v)); $("streakChip").textContent = top >= 2 ? `${top} streak` : "—";
+  if(first){
+    const pic = s.pic ? `<img src="${esc(s.pic)}">` : "";
+    $("result").innerHTML = `<div class="win">👑 ${pic}<span class="nm">${esc(s.name)}</span> <span class="t">${secs.toFixed(1)}s</span>${stk}</div>`;
+    confetti(); sfx.correct();
+  } else {
+    const n = roundCorrect.size - 1;
+    let more = $("result").querySelector(".more");
+    if(!more){ more = document.createElement("span"); more.className = "more streak"; $("result").firstChild.appendChild(more); }
+    more.textContent = ` +${n} more`;
+    sfx.ding();
+  }
+  addGuess(`✅ ${s.name}`, `+${gained}`, true);
+  drawBoard(id);
+}
+
+function endRound(){
+  if(!open) return; open = false;
+  drawPixel(LEVELS.length);
+  $("hint").className = "answer";
+  $("hint").innerHTML = current[1].toUpperCase().split(" ").map(w=>`<span class="w">${esc(w)}</span>`).join("");
+  $("secs").textContent = ""; $("secs").className = "";
+  for(const id of Object.keys(streaks)) if(!roundCorrect.has(id)) delete streaks[id];
+  prevCorrect = new Set(roundCorrect.keys());
+  if(roundCorrect.size){
+    confetti(); sfx.correct();
+    if(roundCorrect.size > 1) toast(`🎉 ${roundCorrect.size} people got it!`);
+  } else {
+    $("streakChip").textContent = "—";
+    $("result").innerHTML = `<div class="lose">⏰ TIME'S UP! Nobody got it</div>`;
+    $("flagcard").className = "shake"; sfx.timeout();
+  }
+  setTimeout(startRound, REVEAL_SECONDS*1000);
+}
+
+function drawBoard(hl){
+  const top = Object.entries(scores).sort((a,b)=>b[1].pts-a[1].pts || a[1].best-b[1].best).slice(0,5);
+  $("rows").innerHTML = top.length ? top.map(([id,s],i)=>`<div class="row${id===hl?" new":""}"><span class="rk">${["🥇","🥈","🥉","4","5"][i]}</span>${s.pic?`<img class="av" src="${esc(s.pic)}">`:""}<span class="n">${esc(s.name)}</span><span class="t">${s.best.toFixed(1)}s</span><span class="p">${s.pts} pt${s.pts>1?"s":""}</span></div>`).join("")
+                                   : `<div class="empty">No one on the board yet — be the first! 👑</div>`;
+}
+function toast(t){ $("toast").textContent = t; $("toast").classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(()=>$("toast").classList.remove("show"),2600); }
+function addGuess(name, text, ok){
+  const f = $("feed"), el = document.createElement("div");
+  el.className = ok ? "g ok" : "g no"; el.textContent = ok ? `${name} ${text}` : `${name}: ${text}`;
+  f.prepend(el); while(f.children.length > 4) f.lastChild.remove();
+}
+
+// timer loop: bar + auto hints + ticking
+setInterval(()=>{
+  if(!open) return;
+  const el = (Date.now()-tStart)/1000, left = Math.max(0, 1 - el/ROUND_SECONDS);
+  $("timer").style.width = (left*100) + "%";
+  const remain = Math.ceil(ROUND_SECONDS-el);
+  $("secs").textContent = remain + "s"; $("secs").className = remain<=5 ? "urgent" : "";
+  const L = Math.min(LEVELS.length - 1, Math.floor(el / (ROUND_SECONDS * 0.92 / LEVELS.length)));
+  if(L !== level && picOK) drawPixel(L);
+  const want = el < ROUND_SECONDS*0.6 ? 1 : 1 + Math.floor((el - ROUND_SECONDS*0.6) / (ROUND_SECONDS*0.13));
+  while(revealed.size < want && revealed.size < current[1].replace(/ /g,"").length - 1) revealLetter();
+  if(remain<=5 && remain>0 && remain!==lastTick){ lastTick=remain; sfx.tick(); }
+  if(el >= ROUND_SECONDS) endRound();
+}, 100);
+
+// ===== Particles (confetti, hearts, sparkles) =====
+const cv = $("fx"), cx = cv.getContext("2d"); let parts = [];
+function fit(){ cv.width = innerWidth*devicePixelRatio; cv.height = innerHeight*devicePixelRatio; }
+addEventListener("resize", fit); fit();
+const COLS = ["#25f4ee","#fe2c55","#ffd84a","#7b3cff","#ffffff","#7CFF6B"];
+function confetti(){
+  const W = cv.width, H = cv.height;
+  for(let i=0;i<160;i++) parts.push({x:W/2+(Math.random()-.5)*W*.3, y:H*.35, vx:(Math.random()-.5)*W*.03, vy:-Math.random()*H*.025-H*.006,
+    g:H*.0006, r:Math.random()*Math.PI, vr:(Math.random()-.5)*.3, s:(4+Math.random()*7)*devicePixelRatio, c:COLS[i%COLS.length], life:180, kind:"c"});
+}
+function burst(emoji, n){
+  const W = cv.width, H = cv.height;
+  for(let i=0;i<n;i++) parts.push({x:Math.random()*W, y:H+20, vx:(Math.random()-.5)*W*.004, vy:-(H*.006+Math.random()*H*.008),
+    g:H*.00004, r:0, vr:0, s:(18+Math.random()*22)*devicePixelRatio, c:emoji, life:200, kind:"e"});
+}
+(function loop(){
+  cx.clearRect(0,0,cv.width,cv.height);
+  parts = parts.filter(p=>p.life-->0 && p.y < cv.height+60);
+  for(const p of parts){
+    p.vy += p.g; p.x += p.vx; p.y += p.vy; p.r += p.vr; p.vx *= .99;
+    cx.save(); cx.globalAlpha = Math.min(1, p.life/40); cx.translate(p.x,p.y); cx.rotate(p.r);
+    if(p.kind==="c"){ cx.fillStyle = p.c; cx.fillRect(-p.s/2,-p.s/4,p.s,p.s/2); }
+    else { cx.font = p.s+"px serif"; cx.textAlign = "center"; cx.fillText(p.c,0,0); }
+    cx.restore();
+  }
+  requestAnimationFrame(loop);
+})();
+
+// ===== Sound: copyright-free music + effects, all generated live =====
+const MUSIC_VOL = 0.10, SFX_VOL = 0.30;           // change these to make it louder/quieter
+const AC = new (window.AudioContext||window.webkitAudioContext)();
+const master = AC.createGain(); master.connect(AC.destination);
+const musicBus = AC.createGain(); musicBus.gain.value = MUSIC_VOL; musicBus.connect(master);
+const sfxBus = AC.createGain(); sfxBus.gain.value = SFX_VOL; sfxBus.connect(master);
+setInterval(()=>{ if(AC.state!=="running") AC.resume().catch(()=>{}); }, 1000);
+const noiseBuf = (()=>{const b=AC.createBuffer(1,AC.sampleRate*0.5,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b})();
+const hz = n => 440*Math.pow(2,(n-69)/12);
+function tone(note, t, dur, type="triangle", vol=0.3, bus=musicBus, slideTo){
+  const o=AC.createOscillator(), g=AC.createGain();
+  o.type=type; o.frequency.setValueAtTime(hz(note),t);
+  if(slideTo) o.frequency.exponentialRampToValueAtTime(hz(slideTo),t+dur);
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g); g.connect(bus); o.start(t); o.stop(t+dur+0.05);
+}
+function noise(t, dur, vol, freq, bus=musicBus){
+  const src=AC.createBufferSource(), f=AC.createBiquadFilter(), g=AC.createGain();
+  src.buffer=noiseBuf; f.type="highpass"; f.frequency.value=freq;
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  src.connect(f); f.connect(g); g.connect(bus); src.start(t); src.stop(t+dur);
+}
+function kick(t){ const o=AC.createOscillator(),g=AC.createGain(); o.frequency.setValueAtTime(140,t);
+  o.frequency.exponentialRampToValueAtTime(45,t+0.15); g.gain.setValueAtTime(0.8,t);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+0.25); o.connect(g); g.connect(musicBus); o.start(t); o.stop(t+0.3); }
+const BPM=96, STEP=60/BPM/2;
+const CHORDS=[[57,60,64],[53,57,60],[48,52,55],[55,59,62]];
+const MELODY=[76,null,74,72,null,72,74,null, 72,null,69,null,72,null,67,null, 67,null,69,72,null,74,72,null, 74,null,71,null,67,null,null,null];
+let step=0, nextT=0;
+function scheduler(){
+  if(AC.state!=="running"){ nextT=0; return; }
+  if(!nextT) nextT=AC.currentTime+0.1;
+  while(nextT < AC.currentTime+0.3){
+    const bar=Math.floor(step/8)%4, s8=step%8, ch=CHORDS[bar];
+    tone(ch[s8%3]+12, nextT, STEP*1.6, "triangle", 0.12);
+    if(s8===0||s8===4) tone(ch[0]-12, nextT, STEP*3.5, "sine", 0.35);
+    if(s8===0||s8===5) kick(nextT);
+    if(s8===2||s8===6) noise(nextT, 0.12, 0.25, 1500);
+    noise(nextT, 0.03, 0.06, 7000);
+    const m=MELODY[step%32]; if(m && Math.floor(step/32)%2===1) tone(m, nextT, STEP*1.8, "square", 0.05);
+    nextT+=STEP; step++;
+  }
+}
+setInterval(scheduler, 50);
+const sfx = {
+  newFlag(){ const t=AC.currentTime; noise(t,0.35,0.35,800,sfxBus); tone(60,t,0.3,"sine",0.25,sfxBus,72); },
+  tick(){ tone(84,AC.currentTime,0.06,"square",0.15,sfxBus); },
+  correct(){ const t=AC.currentTime; [72,76,79,84].forEach((n,i)=>tone(n,t+i*0.08,0.35,"triangle",0.4,sfxBus)); },
+  timeout(){ const t=AC.currentTime; tone(52,t,0.25,"sawtooth",0.2,sfxBus); tone(47,t+0.22,0.45,"sawtooth",0.2,sfxBus); },
+  gift(){ const t=AC.currentTime; [84,88,91,96,100].forEach((n,i)=>tone(n,t+i*0.05,0.25,"sine",0.25,sfxBus)); },
+  ding(){ tone(88,AC.currentTime,0.18,"triangle",0.3,sfxBus); },
+  follow(){ const t=AC.currentTime; tone(67,t,0.12,"triangle",0.35,sfxBus); tone(79,t+0.1,0.25,"triangle",0.35,sfxBus); },
+};
+
+// ===== TikTok events via TikFinity =====
+function onChat(d){
+  if(!d) return;
+  const who = d.uniqueId || d.nickname; if(who && !seen.has(who)){ seen.add(who); $("players").textContent = seen.size; }
+  if(!open) return;
+  const guess = norm(d.comment);
+  if(answers.has(guess)) recordCorrect(d);
+  else if(guess && guess.length <= 30) addGuess(d.nickname || who, d.comment);
+}
+function onGift(d){
+  if(!d) return;
+  burst("🎁", 14); sfx.gift();
+  if(open) revealLetter();
+  toast(`🎁 ${d.nickname || d.uniqueId} sent a gift! +1 letter`);
+}
+function onFollow(d){ if(!d) return; burst("💖", 18); sfx.follow(); toast(`💖 Thanks for the follow, ${d.nickname || d.uniqueId}!`); }
+function onLike(){ if(Math.random()<.3) burst("❤️", 2); }
+
+function connect(){
+  let ws;
+  try { ws = new WebSocket(WS_URL); } catch(e){ return setTimeout(connect, 3000); }
+  ws.onopen = ()=> $("status").textContent = "connected to TikFinity";
+  ws.onclose = ()=> { $("status").textContent = "waiting for TikFinity…"; setTimeout(connect, 3000); };
+  ws.onmessage = m => {
+    let msg; try { msg = JSON.parse(m.data); } catch(e){ return; }
+    const ev = msg.event, d = msg.data;
+    if(ev === "chat") onChat(d);
+    else if(ev === "gift") onGift(d);
+    else if(ev === "follow") onFollow(d);
+    else if(ev === "like") onLike(d);
+  };
+}
+
+drawBoard(); startRound(); connect();
+</script>
+</body>
+</html>
