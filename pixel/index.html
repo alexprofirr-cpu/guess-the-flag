@@ -193,7 +193,7 @@ function startRound(){
   void card.offsetWidth; card.className = "drop";
   $("hint").className = ""; $("hint").innerHTML = hintHTML();
   $("result").innerHTML = ""; $("feed").innerHTML = "";
-  roundCorrect = new Map(); tStart = Date.now(); open = true; lastTick = 0; sfx.newFlag();
+  roundCorrect = new Map(); tStart = Date.now(); open = true; lastTick = 0; sfx.newFlag(); setTimeout(()=>HOST.round(curType, roundNo), 900);
 }
 
 // ===== Pixel reveal =====
@@ -244,7 +244,7 @@ function recordCorrect(d){
   if(first){
     const pic = s.pic ? `<img src="${esc(s.pic)}">` : "";
     $("result").innerHTML = `<div class="win">👑 ${pic}<span class="nm">${esc(s.name)}</span> <span class="t">${secs.toFixed(1)}s</span>${stk}</div>`;
-    confetti(); sfx.correct();
+    confetti(); sfx.correct(); HOST.first(s.name, secs, gained, st);
   } else {
     const n = roundCorrect.size - 1;
     let more = $("result").querySelector(".more");
@@ -264,6 +264,8 @@ function endRound(){
   $("secs").textContent = ""; $("secs").className = "";
   for(const id of Object.keys(streaks)) if(!roundCorrect.has(id)) delete streaks[id];
   prevCorrect = new Set(roundCorrect.keys());
+  HOST.reveal(current[1], roundCorrect.size);
+  { const top = Object.entries(scores).sort((a,b)=>b[1].pts-a[1].pts)[0]; if(top) setTimeout(()=>HOST.leader(top[0], top[1].name), 2500); }
   if(roundCorrect.size){
     confetti(); sfx.correct();
     if(roundCorrect.size > 1) toast(`🎉 ${roundCorrect.size} people got it!`);
@@ -385,10 +387,67 @@ const sfx = {
   follow(){ const t=AC.currentTime; tone(67,t,0.12,"triangle",0.35,sfxBus); tone(79,t+0.1,0.25,"triangle",0.35,sfxBus); },
 };
 
+
+// ===== AI HOST: talks to viewers (free, uses the PC's built-in voices) =====
+const HOST = (()=>{
+  const ok = "speechSynthesis" in window;
+  let voice = null, queue = [], lastSpoke = 0, lastChat = Date.now(), leader = null;
+  const pick = a => a[Math.random()*a.length|0];
+  function chooseVoice(){
+    if(!ok) return; const v = speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));
+    voice = v.find(v=>/natural|neural|online/i.test(v.name)) || v.find(v=>/aria|jenny|guy|zira|david|google uk|google us/i.test(v.name)) || v[0] || null;
+  }
+  if(ok){ chooseVoice(); speechSynthesis.onvoiceschanged = chooseVoice; }
+  function clean(n){ n = String(n||"").normalize("NFKD").replace(/[^\p{L}\p{N} ]/gu," ").replace(/\s+/g," ").trim();
+    if(!n || n.length < 2) return "mystery player"; return n.length > 16 ? n.slice(0,16) : n; }
+  function duck(on){ try{ musicBus.gain.setTargetAtTime(on ? MUSIC_VOL*0.35 : MUSIC_VOL, AC.currentTime, 0.15); }catch(e){} }
+  function pump(){
+    if(!ok || speechSynthesis.speaking || !queue.length) return;
+    queue.sort((a,b)=>b.pri-a.pri); const {text} = queue.shift();
+    const u = new SpeechSynthesisUtterance(text); if(voice) u.voice = voice;
+    u.rate = 1.08; u.pitch = 1.05; u.volume = 1;
+    u.onstart = ()=>duck(true); u.onend = u.onerror = ()=>{ duck(false); setTimeout(pump, 250); };
+    lastSpoke = Date.now(); speechSynthesis.speak(u);
+  }
+  // pri: 3 must say, 2 important, 1 nice-to-have (dropped if busy)
+  function say(text, pri=1){
+    if(!ok) return;
+    if(pri === 1 && (speechSynthesis.speaking || queue.length)) return;
+    queue = queue.filter(q=>q.pri >= 2 || pri < 2); if(queue.length > 3) queue.length = 3;
+    queue.push({text, pri}); pump();
+  }
+  setInterval(()=>{                      // keep chat alive when it goes quiet
+    if(!open || Date.now()-lastChat < 25000 || Date.now()-lastSpoke < 15000) return;
+    say(pick(["Chat is quiet! Type your guess, even a wild one, early guesses get the most points!",
+      "Come on chat, I know someone knows this one. Type it in!",
+      "Don't be shy! Drop a guess in the chat and get on the leaderboard!",
+      "New here? Just type what you think it is. Fastest guess wins!"]));
+  }, 5000);
+  return {
+    chat(d, isNew){ lastChat = Date.now(); if(isNew && Math.random() < .7)
+      say(pick([`Welcome ${clean(d.nickname)}! Type what you think it is!`, `Hey ${clean(d.nickname)}, welcome in! Get guessing!`,
+                `${clean(d.nickname)} just joined the race!`, `Yo ${clean(d.nickname)}! Good luck!`])); },
+    round(type, n){ say(n % 5 === 0 ? `Round ${n}! Leaderboard check, who's catching up?` :
+      pick(type==="flag" ? ["New flag! What country is this?", "Here comes a flag. Guess early for big points!", "Flag time! Which country?"]
+                         : ["New animal! What is it?", "Animal round! Can you tell what it is?", "Mystery animal. Guess it while it's blurry!"]), 1); },
+    first(name, secs, pts, streak){ const n = clean(name);
+      if(streak >= 3) say(pick([`${n} is on fire! ${streak} in a row!`, `${streak} in a row for ${n}! Somebody stop them!`]), 2);
+      else say(pick([`${n} got it first! Plus ${pts}!`, `Wow, ${n} in ${secs.toFixed(0)} seconds!`, `${n} is fast! ${pts} points!`,
+                     `First blood to ${n}!`]), 2); },
+    leader(id, name){ if(leader && leader !== id) say(`${clean(name)} takes the lead!`, 2); leader = id; },
+    reveal(answer, count){ say(count === 0 ? pick([`Nobody got it! It was ${answer}.`, `Too hard? It was ${answer}!`])
+      : count === 1 ? `It was ${answer}!` : pick([`It was ${answer}! ${count} of you got it.`, `${answer}! Nice one, ${count} correct!`]), 2); },
+    gift(d){ say(pick([`Thank you ${clean(d.nickname)} for the ${d.giftName || "gift"}! Here's a letter!`,
+      `${clean(d.nickname)}, you legend! Thanks for the ${d.giftName || "gift"}!`, `Big love to ${clean(d.nickname)} for the gift!`]), 3); },
+    follow(d){ say(pick([`Thanks for the follow, ${clean(d.nickname)}!`, `${clean(d.nickname)} just followed! Welcome to the team!`]), 2); },
+  };
+})();
+
 // ===== TikTok events via TikFinity =====
 function onChat(d){
   if(!d) return;
-  const who = d.uniqueId || d.nickname; if(who && !seen.has(who)){ seen.add(who); $("players").textContent = seen.size; }
+  const who = d.uniqueId || d.nickname; const isNew = who && !seen.has(who); if(isNew){ seen.add(who); $("players").textContent = seen.size; }
+  HOST.chat(d, isNew);
   if(!open) return;
   const guess = norm(d.comment);
   if(answers.has(guess)) recordCorrect(d);
@@ -397,10 +456,10 @@ function onChat(d){
 function onGift(d){
   if(!d) return;
   burst("🎁", 14); sfx.gift();
-  if(open) revealLetter();
+  if(open) revealLetter(); HOST.gift(d);
   toast(`🎁 ${d.nickname || d.uniqueId} sent a gift! +1 letter`);
 }
-function onFollow(d){ if(!d) return; burst("💖", 18); sfx.follow(); toast(`💖 Thanks for the follow, ${d.nickname || d.uniqueId}!`); }
+function onFollow(d){ if(!d) return; HOST.follow(d); burst("💖", 18); sfx.follow(); toast(`💖 Thanks for the follow, ${d.nickname || d.uniqueId}!`); }
 function onLike(){ if(Math.random()<.3) burst("❤️", 2); }
 
 function connect(){
