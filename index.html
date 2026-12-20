@@ -6,26 +6,30 @@
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{width:100%;height:100%;overflow:hidden;background:#0d0f1a;font-family:"Segoe UI",Arial,sans-serif;color:#fff}
-  #app{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:4vh 4vw;
+  #app{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:3vh 4vw;
        background:radial-gradient(circle at 50% 20%,#2a2f5a 0%,#0d0f1a 70%)}
-  h1{font-size:7vh;font-weight:900;letter-spacing:.05em;text-shadow:0 .6vh 0 #000;text-align:center}
+  #app>*{flex-shrink:0}
+  h1{white-space:nowrap;font-size:min(6vh,9vw);font-weight:900;letter-spacing:.05em;text-shadow:0 .6vh 0 #000;text-align:center}
   h1 span{color:#25f4ee}h1 b{color:#fe2c55}
-  .sub{font-size:2.6vh;opacity:.85;margin-top:.5vh;text-align:center}
-  #round{font-size:2.4vh;margin-top:1.5vh;opacity:.7}
-  #flagwrap{margin-top:3vh;width:min(86vw,70vh);aspect-ratio:3/2;border-radius:2vh;overflow:hidden;
-       box-shadow:0 2vh 5vh rgba(0,0,0,.6);background:#222;display:flex;align-items:center;justify-content:center}
-  #flag{width:100%;height:100%;object-fit:cover;transition:transform .4s}
-  #hint{margin-top:3vh;font-size:5.5vh;font-weight:800;letter-spacing:.35em;font-family:Consolas,monospace;text-align:center;min-height:6vh}
-  #timerbar{margin-top:2vh;width:min(86vw,70vh);height:1.6vh;background:#ffffff22;border-radius:1vh;overflow:hidden}
+  .sub{font-size:min(2.4vh,4.2vw);opacity:.85;margin-top:.5vh;text-align:center}
+  #round{font-size:min(2.2vh,3.8vw);margin-top:.8vh;opacity:.7}
+  #flagwrap{margin-top:1.8vh;width:min(86vw,70vh);height:min(20vh,50vw);display:flex;align-items:center;justify-content:center}
+  #flag{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:1.5vh;box-shadow:0 2vh 5vh rgba(0,0,0,.6)}
+  #hint{margin-top:1.8vh;width:min(90vw,72vh);font-size:min(4vh,6.2vw);font-weight:800;letter-spacing:.12em;font-family:Consolas,monospace;
+         text-align:center;line-height:1.3;display:flex;flex-wrap:wrap;justify-content:center;column-gap:1.2em}
+  #hint .w{white-space:nowrap}
+  #timerbar{margin-top:1.5vh;width:min(86vw,70vh);height:1.6vh;background:#ffffff22;border-radius:1vh;overflow:hidden}
   #timer{height:100%;width:100%;background:linear-gradient(90deg,#25f4ee,#fe2c55)}
-  #result{margin-top:2.5vh;min-height:9vh;display:flex;align-items:center;gap:2vh;font-size:3.6vh;font-weight:800;text-align:center}
+  #result{margin-top:1.2vh;min-height:8vh;width:min(90vw,72vh);display:flex;align-items:center;justify-content:center;gap:2vh;font-size:min(3.2vh,5.5vw);font-weight:800;text-align:center}
   #result img{width:8vh;height:8vh;border-radius:50%;border:.5vh solid #25f4ee}
   .win{color:#7CFF6B}.lose{color:#ffb347}
-  #board{margin-top:auto;width:min(86vw,70vh);background:#ffffff12;border-radius:2vh;padding:2vh 3vh}
-  #board h2{font-size:3vh;margin-bottom:1vh;color:#25f4ee}
-  .row{display:flex;justify-content:space-between;font-size:2.8vh;padding:.4vh 0}
-  .row .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:75%}
-  #status{position:absolute;bottom:1vh;right:2vw;font-size:1.6vh;opacity:.5}
+  #board{margin-top:auto;margin-bottom:1.5vh;width:min(86vw,70vh);background:#ffffff12;border-radius:2vh;padding:1.5vh 2.5vh}
+  #board h2{font-size:min(2.8vh,4.8vw);margin-bottom:.6vh;color:#25f4ee}
+  .row{display:flex;justify-content:space-between;gap:2vh;font-size:min(2.6vh,4.6vw);padding:.25vh 0}
+  .row .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  .row .t{flex-shrink:0;color:#25f4ee;font-weight:700}
+  .empty{font-size:min(2.4vh,4.2vw);opacity:.8}
+  #status{position:absolute;bottom:.3vh;right:2vw;font-size:1.3vh;opacity:.45}
   #toast{position:absolute;top:30%;left:50%;transform:translate(-50%,-50%) scale(0);background:#fe2c55;padding:2vh 4vh;
          border-radius:2vh;font-size:3.5vh;font-weight:800;transition:transform .3s;text-align:center;max-width:90vw}
   #toast.show{transform:translate(-50%,-50%) scale(1)}
@@ -35,13 +39,13 @@
 <body>
 <div id="app">
   <h1><span>GUESS</span> THE <b>FLAG</b></h1>
-  <div class="sub">Type the country in chat! First correct answer wins a point 🏆</div>
+  <div class="sub">Type the country in chat! Fastest wins ⚡</div>
   <div id="round"></div>
   <div id="flagwrap"><img id="flag" alt=""></div>
   <div id="hint"></div>
   <div id="timerbar"><div id="timer"></div></div>
   <div id="result"></div>
-  <div id="board"><h2>🏆 Leaderboard</h2><div id="rows"></div></div>
+  <div id="board"><h2>⚡ Top 5 Fastest</h2><div id="rows"></div></div>
   <div id="toast"></div>
   <div id="status">connecting…</div>
 </div>
@@ -82,11 +86,11 @@ function nextCountry(){ if(!deck.length) deck = shuffle([...C]); return deck.pop
 
 function hintText(){
   const name = current[1];
-  return [...name].map((ch,i)=> ch===" " ? "  " : (revealed.has(i) ? ch.toUpperCase() : "_")).join(" ");
+  let i=0; return name.split(" ").map(w=>{const out=[...w].map(ch=>{const r=revealed.has(i)?ch.toUpperCase():"_";i++;return r}).join(" ");i++;return `<span class="w">${out}</span>`}).join("");
 }
 function revealLetter(){
   const name = current[1], hidden = [...name].map((c,i)=>i).filter(i=>name[i]!==" " && !revealed.has(i));
-  if(hidden.length > 1){ revealed.add(hidden[Math.random()*hidden.length|0]); $("hint").textContent = hintText(); }
+  if(hidden.length > 1){ revealed.add(hidden[Math.random()*hidden.length|0]); $("hint").innerHTML = hintText(); }
 }
 
 function startRound(){
@@ -96,19 +100,20 @@ function startRound(){
   $("round").textContent = "Round " + roundNo;
   $("flag").src = "https://flagcdn.com/w640/" + current[0] + ".png";
   $("flagwrap").classList.remove("pop"); void $("flagwrap").offsetWidth; $("flagwrap").classList.add("pop");
-  $("hint").textContent = hintText();
+  $("hint").innerHTML = hintText();
   $("result").innerHTML = "";
   tStart = Date.now(); open = true;
 }
 
 function endRound(winner){
   if(!open) return; open = false;
-  $("hint").textContent = current[1].toUpperCase();
+  $("hint").innerHTML = current[1].toUpperCase().split(" ").map(w=>`<span class="w">${w}</span>`).join("");
   if(winner){
-    const s = scores[winner.uniqueId] = scores[winner.uniqueId] || {name: winner.nickname || winner.uniqueId, pts: 0};
-    s.pts++; s.name = winner.nickname || winner.uniqueId;
+    const secs = (Date.now()-tStart)/1000;
+    const s = scores[winner.uniqueId] = scores[winner.uniqueId] || {name: winner.nickname || winner.uniqueId, pts: 0, best: Infinity};
+    s.pts++; s.name = winner.nickname || winner.uniqueId; s.best = Math.min(s.best, secs);
     const pic = winner.profilePictureUrl ? `<img src="${winner.profilePictureUrl}">` : "";
-    $("result").innerHTML = `${pic}<div class="win">✅ ${esc(s.name)} got it! (+1)</div>`;
+    $("result").innerHTML = `${pic}<div class="win">✅ ${esc(s.name)} got it in ${secs.toFixed(1)}s!</div>`;
     drawBoard();
   } else {
     $("result").innerHTML = `<div class="lose">⏰ Time's up! It was ${esc(current[1])}</div>`;
@@ -118,9 +123,9 @@ function endRound(winner){
 
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function drawBoard(){
-  const top = Object.values(scores).sort((a,b)=>b.pts-a.pts).slice(0,5);
-  $("rows").innerHTML = top.length ? top.map((s,i)=>`<div class="row"><span class="n">${["🥇","🥈","🥉","4.","5."][i]} ${esc(s.name)}</span><span>${s.pts}</span></div>`).join("")
-                                   : `<div class="row"><span class="n">No points yet — be the first!</span></div>`;
+  const top = Object.values(scores).sort((a,b)=>a.best-b.best).slice(0,5);
+  $("rows").innerHTML = top.length ? top.map((s,i)=>`<div class="row"><span class="n">${["🥇","🥈","🥉","4.","5."][i]} ${esc(s.name)}</span><span class="t">${s.best.toFixed(1)}s · ${s.pts} pt${s.pts>1?"s":""}</span></div>`).join("")
+                                   : `<div class="empty">No correct answers yet. Be the first!</div>`;
 }
 function toast(t){ $("toast").textContent = t; $("toast").classList.add("show"); setTimeout(()=>$("toast").classList.remove("show"),2500); }
 
