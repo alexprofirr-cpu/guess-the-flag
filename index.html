@@ -5,50 +5,131 @@
 <title>Guess the Flag - TikTok LIVE</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
-  html,body{width:100%;height:100%;overflow:hidden;background:#0d0f1a;font-family:"Segoe UI",Arial,sans-serif;color:#fff}
-  #app{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:3vh 4vw;
-       background:radial-gradient(circle at 50% 20%,#2a2f5a 0%,#0d0f1a 70%)}
+  :root{--u:min(1vh,1.78vw);--cy:#25f4ee;--pk:#fe2c55;--gd:#ffd84a}
+  html,body{width:100%;height:100%;overflow:hidden;background:#05060d;font-family:"Segoe UI","Arial Black",Arial,sans-serif;color:#fff}
+  /* animated background */
+  #bg{position:absolute;inset:0;overflow:hidden;background:#05060d}
+  .blob{position:absolute;width:70vmax;height:70vmax;border-radius:50%;filter:blur(calc(var(--u)*9));opacity:.45;mix-blend-mode:screen}
+  .b1{background:var(--pk);left:-30vmax;top:-25vmax;animation:drift1 18s ease-in-out infinite alternate}
+  .b2{background:var(--cy);right:-35vmax;bottom:-30vmax;animation:drift2 22s ease-in-out infinite alternate}
+  .b3{background:#7b3cff;left:20%;top:35%;width:45vmax;height:45vmax;opacity:.3;animation:drift1 26s ease-in-out infinite alternate-reverse}
+  @keyframes drift1{to{transform:translate(18vmax,22vmax) scale(1.2)}}
+  @keyframes drift2{to{transform:translate(-20vmax,-18vmax) scale(1.15)}}
+  #grid{position:absolute;left:-50%;right:-50%;bottom:-10%;height:45%;
+        background-image:linear-gradient(#25f4ee33 2px,transparent 2px),linear-gradient(90deg,#25f4ee33 2px,transparent 2px);
+        background-size:calc(var(--u)*6) calc(var(--u)*6);transform:perspective(calc(var(--u)*40)) rotateX(60deg);
+        animation:gridmove 3s linear infinite;mask-image:linear-gradient(transparent,#000 70%)}
+  @keyframes gridmove{to{background-position:0 calc(var(--u)*6)}}
+  canvas#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+
+  #app{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:calc(var(--u)*2.5) 4vw;z-index:2}
   #app>*{flex-shrink:0}
-  h1{white-space:nowrap;font-size:min(6vh,9vw);font-weight:900;letter-spacing:.05em;text-shadow:0 .6vh 0 #000;text-align:center}
-  h1 span{color:#25f4ee}h1 b{color:#fe2c55}
-  .sub{font-size:min(2.4vh,4.2vw);opacity:.85;margin-top:.5vh;text-align:center}
-  #round{font-size:min(2.2vh,3.8vw);margin-top:.8vh;opacity:.7}
-  #flagwrap{margin-top:1.8vh;width:min(86vw,70vh);height:min(20vh,50vw);display:flex;align-items:center;justify-content:center}
-  #flag{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:1.5vh;box-shadow:0 2vh 5vh rgba(0,0,0,.6)}
-  #hint{margin-top:1.8vh;width:min(90vw,72vh);font-size:min(4vh,6.2vw);font-weight:800;letter-spacing:.12em;font-family:Consolas,monospace;
-         text-align:center;line-height:1.3;display:flex;flex-wrap:wrap;justify-content:center;column-gap:1.2em}
+  /* title */
+  h1{white-space:nowrap;font-size:calc(var(--u)*5.4);font-weight:900;letter-spacing:.03em;line-height:1;font-style:italic}
+  h1 .c{color:var(--cy);text-shadow:0 0 calc(var(--u)*2) var(--cy),.4vh .4vh 0 var(--pk)}
+  h1 .w{color:#fff;text-shadow:0 0 calc(var(--u)*2) #fff8}
+  h1 .p{color:var(--pk);text-shadow:0 0 calc(var(--u)*2) var(--pk),-.4vh .4vh 0 var(--cy)}
+  h1{animation:glow 2.5s ease-in-out infinite}
+  @keyframes glow{50%{filter:brightness(1.35) drop-shadow(0 0 calc(var(--u)*1) #fff6)}}
+  .chips{display:flex;gap:calc(var(--u)*1);margin-top:calc(var(--u)*1.3)}
+  .chip{font-size:calc(var(--u)*1.9);font-weight:800;padding:calc(var(--u)*.5) calc(var(--u)*1.5);border-radius:99px;
+        background:#ffffff14;border:1px solid #ffffff30;backdrop-filter:blur(6px);white-space:nowrap}
+  .chip b{color:var(--cy)}
+  .cta{white-space:nowrap;margin-top:calc(var(--u)*1);font-size:calc(var(--u)*1.9);font-weight:700;opacity:.9;animation:bob 1.6s ease-in-out infinite}
+  @keyframes bob{50%{transform:translateY(-.4vh)}}
+
+  /* flag */
+  #stage{position:relative;margin-top:calc(var(--u)*2);width:min(88vw,calc(var(--u)*62));height:calc(var(--u)*24);
+         display:flex;align-items:center;justify-content:center;perspective:calc(var(--u)*80)}
+  #flagcard{position:relative;max-width:100%;max-height:100%;display:flex}
+  #flag{max-width:min(88vw,calc(var(--u)*62));max-height:calc(var(--u)*24);border-radius:calc(var(--u)*1.6);display:block;
+        box-shadow:0 0 0 calc(var(--u)*.5) #ffffff30,0 calc(var(--u)*2) calc(var(--u)*6) #000c,0 0 calc(var(--u)*6) #25f4ee55}
+  #flagcard::after{content:"";position:absolute;inset:0;border-radius:calc(var(--u)*1.6);
+        background:linear-gradient(110deg,transparent 35%,#ffffff55 50%,transparent 65%);background-size:250% 100%;animation:shine 3.5s ease-in-out infinite}
+  @keyframes shine{0%{background-position:150% 0}60%,100%{background-position:-60% 0}}
+  .drop{animation:drop .7s cubic-bezier(.2,1.4,.4,1)}
+  @keyframes drop{0%{transform:translateY(-60%) rotateX(70deg) scale(.6);opacity:0}100%{transform:none;opacity:1}}
+  #flagcard.float{animation:float 4s ease-in-out infinite}
+  @keyframes float{50%{transform:rotateY(8deg) rotateX(4deg) translateY(-.6vh)}}
+  .shake{animation:shake .45s}
+  @keyframes shake{20%,60%{transform:translateX(-1.5vh)}40%,80%{transform:translateX(1.5vh)}}
+
+  /* hint + timer */
+  #hint{margin-top:calc(var(--u)*2);width:min(92vw,calc(var(--u)*66));font-size:calc(var(--u)*4);font-weight:900;letter-spacing:.12em;
+        font-family:Consolas,"Courier New",monospace;text-align:center;line-height:1.25;display:flex;flex-wrap:wrap;justify-content:center;column-gap:1.1em;
+        text-shadow:0 0 calc(var(--u)*1.5) #25f4ee99}
   #hint .w{white-space:nowrap}
-  #timerbar{margin-top:1.5vh;width:min(86vw,70vh);height:1.6vh;background:#ffffff22;border-radius:1vh;overflow:hidden}
-  #timer{height:100%;width:100%;background:linear-gradient(90deg,#25f4ee,#fe2c55)}
-  #result{margin-top:1.2vh;min-height:8vh;width:min(90vw,72vh);display:flex;align-items:center;justify-content:center;gap:2vh;font-size:min(3.2vh,5.5vw);font-weight:800;text-align:center}
-  #result img{width:8vh;height:8vh;border-radius:50%;border:.5vh solid #25f4ee}
-  .win{color:#7CFF6B}.lose{color:#ffb347}
-  #board{margin-top:auto;margin-bottom:1.5vh;width:min(86vw,70vh);background:#ffffff12;border-radius:2vh;padding:1.5vh 2.5vh}
-  #board h2{font-size:min(2.8vh,4.8vw);margin-bottom:.6vh;color:#25f4ee}
-  .row{display:flex;justify-content:space-between;gap:2vh;font-size:min(2.6vh,4.6vw);padding:.25vh 0}
-  .row .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-  .row .t{flex-shrink:0;color:#25f4ee;font-weight:700}
-  .empty{font-size:min(2.4vh,4.2vw);opacity:.8}
-  #status{position:absolute;bottom:.3vh;right:2vw;font-size:1.3vh;opacity:.45}
-  #toast{position:absolute;top:30%;left:50%;transform:translate(-50%,-50%) scale(0);background:#fe2c55;padding:2vh 4vh;
-         border-radius:2vh;font-size:3.5vh;font-weight:800;transition:transform .3s;text-align:center;max-width:90vw}
+  #hint .r{color:var(--gd);text-shadow:0 0 calc(var(--u)*1.5) var(--gd)}
+  #hint.answer{color:var(--gd);animation:slam .5s cubic-bezier(.2,1.6,.4,1)}
+  @keyframes slam{0%{transform:scale(2.2);opacity:0}100%{transform:scale(1);opacity:1}}
+  #timerwrap{margin-top:calc(var(--u)*1.4);width:min(88vw,calc(var(--u)*62));display:flex;align-items:center;gap:calc(var(--u)*1.2)}
+  #timerbar{flex:1;height:calc(var(--u)*1.6);background:#ffffff18;border-radius:99px;overflow:hidden;box-shadow:inset 0 0 0 1px #ffffff22}
+  #timer{height:100%;width:100%;border-radius:99px;background:linear-gradient(90deg,var(--cy),#7b3cff,var(--pk));box-shadow:0 0 calc(var(--u)*2) var(--cy)}
+  #secs{font-size:calc(var(--u)*3);font-weight:900;min-width:calc(var(--u)*5);text-align:right;font-variant-numeric:tabular-nums}
+  #secs.urgent{color:var(--pk);animation:pulse .5s ease-in-out infinite alternate}
+  @keyframes pulse{to{transform:scale(1.25);text-shadow:0 0 calc(var(--u)*2) var(--pk)}}
+
+  /* result */
+  #result{margin-top:calc(var(--u)*1.2);height:calc(var(--u)*8.5);width:min(92vw,calc(var(--u)*66));display:flex;align-items:center;justify-content:center}
+  .win{display:flex;align-items:center;gap:calc(var(--u)*1.5);padding:calc(var(--u)*1) calc(var(--u)*2.5);border-radius:99px;
+       background:linear-gradient(90deg,#25f4ee33,#fe2c5533);border:2px solid var(--gd);box-shadow:0 0 calc(var(--u)*3) #ffd84a88;
+       font-size:calc(var(--u)*2.7);font-weight:900;animation:slam .5s cubic-bezier(.2,1.6,.4,1);max-width:100%}
+  .win img,.av{width:calc(var(--u)*6);height:calc(var(--u)*6);border-radius:50%;border:3px solid var(--gd);object-fit:cover;flex-shrink:0}
+  .win .t{color:var(--gd)} .win .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .streak{color:#ff8a3d;font-size:.85em}
+  .lose{font-size:calc(var(--u)*2.8);font-weight:900;color:#ffb347;text-shadow:0 0 calc(var(--u)*2) #ff6a00}
+
+  /* guesses feed */
+  #feed{margin-top:calc(var(--u)*.8);width:min(88vw,calc(var(--u)*62));height:calc(var(--u)*4.2);display:flex;gap:calc(var(--u)*.8);
+        overflow:hidden;justify-content:center;flex-wrap:nowrap}
+  .g{font-size:calc(var(--u)*1.6);padding:calc(var(--u)*.6) calc(var(--u)*1.3);border-radius:99px;background:#ffffff12;white-space:nowrap;
+     animation:pop .35s cubic-bezier(.2,1.6,.4,1);max-width:48%;overflow:hidden;flex-shrink:0;text-overflow:ellipsis;height:fit-content}
+  .g.ok{background:#7CFF6B33;border:1px solid #7CFF6B;font-weight:800}
+  .g.no{opacity:.65;text-decoration:line-through;text-decoration-color:var(--pk)}
+  @keyframes pop{from{transform:scale(.3);opacity:0}}
+
+  /* board */
+  #board{margin-top:auto;margin-bottom:calc(var(--u)*1);width:min(88vw,calc(var(--u)*62));border-radius:calc(var(--u)*2.2);
+         padding:calc(var(--u)*1.5) calc(var(--u)*2.2);background:linear-gradient(160deg,#ffffff16,#ffffff06);
+         border:1px solid #ffffff2a;backdrop-filter:blur(10px);box-shadow:0 calc(var(--u)*1) calc(var(--u)*4) #0008}
+  #board h2{font-size:calc(var(--u)*2.5);margin-bottom:calc(var(--u)*.8);display:flex;justify-content:space-between;align-items:center}
+  #board h2 span{background:linear-gradient(90deg,var(--cy),var(--pk));-webkit-background-clip:text;color:transparent}
+  #board h2 small{font-size:.65em;opacity:.6;font-weight:600}
+  .row{display:flex;align-items:center;gap:calc(var(--u)*1.2);font-size:calc(var(--u)*2.3);padding:calc(var(--u)*.45) calc(var(--u)*.6);
+       border-radius:calc(var(--u)*1);transition:background .3s}
+  .row:first-child{background:linear-gradient(90deg,#ffd84a33,transparent)}
+  .row .av{width:calc(var(--u)*3.6);height:calc(var(--u)*3.6);border-width:2px}
+  .row .rk{width:calc(var(--u)*3.2);text-align:center;font-weight:900}
+  .row .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;font-weight:700}
+  .row .t{flex-shrink:0;color:var(--cy);font-weight:900;font-variant-numeric:tabular-nums}
+  .row .p{flex-shrink:0;opacity:.7;font-size:.8em;width:calc(var(--u)*5.5);text-align:right}
+  .row.new{animation:flash 1.2s}
+  @keyframes flash{0%,40%{background:#ffd84a66}}
+  .empty{font-size:calc(var(--u)*2.1);opacity:.8;text-align:center;padding:calc(var(--u)*1) 0}
+
+  #toast{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%) scale(0);z-index:6;padding:calc(var(--u)*1.8) calc(var(--u)*3.5);
+         border-radius:calc(var(--u)*2.5);font-size:calc(var(--u)*3);font-weight:900;text-align:center;max-width:90vw;
+         background:linear-gradient(135deg,var(--pk),#7b3cff);box-shadow:0 0 calc(var(--u)*5) #fe2c55aa;transition:transform .35s cubic-bezier(.2,1.6,.4,1)}
   #toast.show{transform:translate(-50%,-50%) scale(1)}
-  .pop{animation:pop .5s}@keyframes pop{0%{transform:scale(.6)}70%{transform:scale(1.08)}100%{transform:scale(1)}}
+  #status{position:absolute;bottom:.4vh;right:2vw;font-size:calc(var(--u)*1.2);opacity:.4;z-index:3}
 </style>
 </head>
 <body>
+<div id="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div id="grid"></div></div>
+<canvas id="fx"></canvas>
 <div id="app">
-  <h1><span>GUESS</span> THE <b>FLAG</b></h1>
-  <div class="sub">Type the country in chat! Fastest wins ⚡</div>
-  <div id="round"></div>
-  <div id="flagwrap"><img id="flag" alt=""></div>
+  <h1><span class="c">GUESS</span> <span class="w">THE</span> <span class="p">FLAG</span></h1>
+  <div class="chips"><div class="chip">ROUND <b id="round">1</b></div><div class="chip">🔥 <b id="streakChip">—</b></div><div class="chip">👥 <b id="players">0</b> playing</div></div>
+  <div class="cta">💬 Guess in chat! 1st = 3 pts · correct = 1 pt</div>
+  <div id="stage"><div id="flagcard"><img id="flag" alt=""></div></div>
   <div id="hint"></div>
-  <div id="timerbar"><div id="timer"></div></div>
+  <div id="timerwrap"><div id="timerbar"><div id="timer"></div></div><div id="secs"></div></div>
   <div id="result"></div>
-  <div id="board"><h2>⚡ Top 5 Fastest</h2><div id="rows"></div></div>
-  <div id="toast"></div>
-  <div id="status">connecting…</div>
+  <div id="feed"></div>
+  <div id="board"><h2><span>⚡ TOP 5 FASTEST</span><small>best time · pts</small></h2><div id="rows"></div></div>
 </div>
+<div id="toast"></div>
+<div id="status">connecting…</div>
 <script>
 // ===== Settings =====
 const ROUND_SECONDS = 25;     // time to guess each flag
@@ -78,70 +159,139 @@ const C = [
 
 const norm = s => (s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z ]/g,"").replace(/\s+/g," ").trim();
 const $ = id => document.getElementById(id);
-const scores = {}; // uniqueId -> {name, pts}
+const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const scores = {};            // uniqueId -> {name, pic, pts, best}
+const seen = new Set();       // everyone who has guessed
 let lastTick = 0, current, answers, revealed, roundNo = 0, tStart, open = false, deck = [];
+let streakId = null, streakN = 0;
 
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
 function nextCountry(){ if(!deck.length) deck = shuffle([...C]); return deck.pop(); }
+deck = shuffle([...C]);
 
-function hintText(){
-  const name = current[1];
-  let i=0; return name.split(" ").map(w=>{const out=[...w].map(ch=>{const r=revealed.has(i)?ch.toUpperCase():"_";i++;return r}).join(" ");i++;return `<span class="w">${out}</span>`}).join("");
+function hintHTML(){
+  let i=0; return current[1].split(" ").map(w=>{const out=[...w].map(ch=>{const r=revealed.has(i)?`<span class="r">${ch.toUpperCase()}</span>`:"_";i++;return r}).join(" ");i++;return `<span class="w">${out}</span>`}).join("");
 }
 function revealLetter(){
   const name = current[1], hidden = [...name].map((c,i)=>i).filter(i=>name[i]!==" " && !revealed.has(i));
-  if(hidden.length > 1){ revealed.add(hidden[Math.random()*hidden.length|0]); $("hint").innerHTML = hintText(); }
+  if(hidden.length > 1){ revealed.add(hidden[Math.random()*hidden.length|0]); $("hint").innerHTML = hintHTML(); }
 }
 
 function startRound(){
   current = nextCountry(); roundNo++;
   answers = new Set(current.slice(1).map(norm));
   revealed = new Set([0]);
-  $("round").textContent = "Round " + roundNo;
+  $("round").textContent = roundNo;
+  const card = $("flagcard"); card.className = "";
   $("flag").src = "https://flagcdn.com/w640/" + current[0] + ".png";
-  $("flagwrap").classList.remove("pop"); void $("flagwrap").offsetWidth; $("flagwrap").classList.add("pop");
-  $("hint").innerHTML = hintText();
-  $("result").innerHTML = "";
-  tStart = Date.now(); open = true; lastTick = 0; sfx.newFlag();
+  void card.offsetWidth; card.className = "drop";
+  setTimeout(()=>{ if(card.className==="drop") card.className="float"; }, 750);
+  $("hint").className = ""; $("hint").innerHTML = hintHTML();
+  $("result").innerHTML = ""; $("feed").innerHTML = "";
+  roundCorrect = new Map(); tStart = Date.now(); open = true; lastTick = 0; sfx.newFlag();
 }
 
-function endRound(winner){
-  if(!open) return; open = false;
-  $("hint").innerHTML = current[1].toUpperCase().split(" ").map(w=>`<span class="w">${w}</span>`).join("");
-  if(winner){
-    const secs = (Date.now()-tStart)/1000;
-    const s = scores[winner.uniqueId] = scores[winner.uniqueId] || {name: winner.nickname || winner.uniqueId, pts: 0, best: Infinity};
-    s.pts++; s.name = winner.nickname || winner.uniqueId; s.best = Math.min(s.best, secs);
-    const pic = winner.profilePictureUrl ? `<img src="${winner.profilePictureUrl}">` : "";
-    $("result").innerHTML = `${pic}<div class="win">✅ ${esc(s.name)} got it in ${secs.toFixed(1)}s!</div>`;
-    drawBoard(); sfx.correct();
+let roundCorrect = new Map();   // id -> secs, this round
+let prevCorrect = new Set();    // ids correct last round (for streaks)
+const streaks = {};
+
+function recordCorrect(d){
+  const id = d.uniqueId || d.nickname; if(!id || roundCorrect.has(id)) return;
+  const secs = (Date.now()-tStart)/1000;
+  roundCorrect.set(id, secs);
+  const s = scores[id] = scores[id] || {name: d.nickname || id, pts: 0, best: Infinity};
+  s.name = d.nickname || id; s.pic = d.profilePictureUrl || s.pic;
+  const first = roundCorrect.size === 1;
+  s.pts += first ? 3 : 1;                       // first = 3 pts, everyone else correct = 1 pt
+  s.best = Math.min(s.best, secs);
+  streaks[id] = prevCorrect.has(id) ? (streaks[id]||1)+1 : 1;
+  const st = streaks[id], stk = st >= 3 ? ` <span class="streak">🔥 ON FIRE x${st}</span>` : st === 2 ? ` <span class="streak">🔥 x2</span>` : "";
+  const top = Math.max(...Object.values(streaks).map((v,i)=>v)); $("streakChip").textContent = top >= 2 ? `${top} streak` : "—";
+  if(first){
+    const pic = s.pic ? `<img src="${esc(s.pic)}">` : "";
+    $("result").innerHTML = `<div class="win">👑 ${pic}<span class="nm">${esc(s.name)}</span> <span class="t">${secs.toFixed(1)}s</span>${stk}</div>`;
+    confetti(); sfx.correct();
   } else {
-    sfx.timeout();
-    $("result").innerHTML = `<div class="lose">⏰ Time's up! It was ${esc(current[1])}</div>`;
+    const n = roundCorrect.size - 1;
+    let more = $("result").querySelector(".more");
+    if(!more){ more = document.createElement("span"); more.className = "more streak"; $("result").firstChild.appendChild(more); }
+    more.textContent = ` +${n} more`;
+    sfx.ding();
+  }
+  addGuess(`✅ ${s.name}`, `${secs.toFixed(1)}s`, true);
+  drawBoard(id);
+}
+
+function endRound(){
+  if(!open) return; open = false;
+  $("hint").className = "answer";
+  $("hint").innerHTML = current[1].toUpperCase().split(" ").map(w=>`<span class="w">${esc(w)}</span>`).join("");
+  $("secs").textContent = ""; $("secs").className = "";
+  for(const id of Object.keys(streaks)) if(!roundCorrect.has(id)) delete streaks[id];
+  prevCorrect = new Set(roundCorrect.keys());
+  if(roundCorrect.size){
+    confetti(); sfx.correct();
+    if(roundCorrect.size > 1) toast(`🎉 ${roundCorrect.size} people got it!`);
+  } else {
+    $("streakChip").textContent = "—";
+    $("result").innerHTML = `<div class="lose">⏰ TIME'S UP! Nobody got it</div>`;
+    $("flagcard").className = "shake"; sfx.timeout();
   }
   setTimeout(startRound, REVEAL_SECONDS*1000);
 }
 
-function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function drawBoard(){
-  const top = Object.values(scores).sort((a,b)=>a.best-b.best).slice(0,5);
-  $("rows").innerHTML = top.length ? top.map((s,i)=>`<div class="row"><span class="n">${["🥇","🥈","🥉","4.","5."][i]} ${esc(s.name)}</span><span class="t">${s.best.toFixed(1)}s · ${s.pts} pt${s.pts>1?"s":""}</span></div>`).join("")
-                                   : `<div class="empty">No correct answers yet. Be the first!</div>`;
+function drawBoard(hl){
+  const top = Object.entries(scores).sort((a,b)=>a[1].best-b[1].best).slice(0,5);
+  $("rows").innerHTML = top.length ? top.map(([id,s],i)=>`<div class="row${id===hl?" new":""}"><span class="rk">${["🥇","🥈","🥉","4","5"][i]}</span>${s.pic?`<img class="av" src="${esc(s.pic)}">`:""}<span class="n">${esc(s.name)}</span><span class="t">${s.best.toFixed(1)}s</span><span class="p">${s.pts} pt${s.pts>1?"s":""}</span></div>`).join("")
+                                   : `<div class="empty">No one on the board yet — be the first! 👑</div>`;
 }
-function toast(t){ $("toast").textContent = t; $("toast").classList.add("show"); setTimeout(()=>$("toast").classList.remove("show"),2500); }
+function toast(t){ $("toast").textContent = t; $("toast").classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(()=>$("toast").classList.remove("show"),2600); }
+function addGuess(name, text, ok){
+  const f = $("feed"), el = document.createElement("div");
+  el.className = ok ? "g ok" : "g no"; el.textContent = ok ? `${name} ${text}` : `${name}: ${text}`;
+  f.prepend(el); while(f.children.length > 4) f.lastChild.remove();
+}
 
-// timer loop: bar + auto hints
+// timer loop: bar + auto hints + ticking
 setInterval(()=>{
   if(!open) return;
   const el = (Date.now()-tStart)/1000, left = Math.max(0, 1 - el/ROUND_SECONDS);
   $("timer").style.width = (left*100) + "%";
-  const wantRevealed = 1 + Math.floor(el / (ROUND_SECONDS/4));
-  while(revealed.size < wantRevealed && revealed.size < current[1].replace(/ /g,"").length - 1) revealLetter();
   const remain = Math.ceil(ROUND_SECONDS-el);
+  $("secs").textContent = remain + "s"; $("secs").className = remain<=5 ? "urgent" : "";
+  const want = 1 + Math.floor(el / (ROUND_SECONDS/4));
+  while(revealed.size < want && revealed.size < current[1].replace(/ /g,"").length - 1) revealLetter();
   if(remain<=5 && remain>0 && remain!==lastTick){ lastTick=remain; sfx.tick(); }
-  if(el >= ROUND_SECONDS) endRound(null);
-}, 200);
+  if(el >= ROUND_SECONDS) endRound();
+}, 100);
 
+// ===== Particles (confetti, hearts, sparkles) =====
+const cv = $("fx"), cx = cv.getContext("2d"); let parts = [];
+function fit(){ cv.width = innerWidth*devicePixelRatio; cv.height = innerHeight*devicePixelRatio; }
+addEventListener("resize", fit); fit();
+const COLS = ["#25f4ee","#fe2c55","#ffd84a","#7b3cff","#ffffff","#7CFF6B"];
+function confetti(){
+  const W = cv.width, H = cv.height;
+  for(let i=0;i<160;i++) parts.push({x:W/2+(Math.random()-.5)*W*.3, y:H*.35, vx:(Math.random()-.5)*W*.03, vy:-Math.random()*H*.025-H*.006,
+    g:H*.0006, r:Math.random()*Math.PI, vr:(Math.random()-.5)*.3, s:(4+Math.random()*7)*devicePixelRatio, c:COLS[i%COLS.length], life:180, kind:"c"});
+}
+function burst(emoji, n){
+  const W = cv.width, H = cv.height;
+  for(let i=0;i<n;i++) parts.push({x:Math.random()*W, y:H+20, vx:(Math.random()-.5)*W*.004, vy:-(H*.006+Math.random()*H*.008),
+    g:H*.00004, r:0, vr:0, s:(18+Math.random()*22)*devicePixelRatio, c:emoji, life:200, kind:"e"});
+}
+(function loop(){
+  cx.clearRect(0,0,cv.width,cv.height);
+  parts = parts.filter(p=>p.life-->0 && p.y < cv.height+60);
+  for(const p of parts){
+    p.vy += p.g; p.x += p.vx; p.y += p.vy; p.r += p.vr; p.vx *= .99;
+    cx.save(); cx.globalAlpha = Math.min(1, p.life/40); cx.translate(p.x,p.y); cx.rotate(p.r);
+    if(p.kind==="c"){ cx.fillStyle = p.c; cx.fillRect(-p.s/2,-p.s/4,p.s,p.s/2); }
+    else { cx.font = p.s+"px serif"; cx.textAlign = "center"; cx.fillText(p.c,0,0); }
+    cx.restore();
+  }
+  requestAnimationFrame(loop);
+})();
 
 // ===== Sound: copyright-free music + effects, all generated live =====
 const MUSIC_VOL = 0.10, SFX_VOL = 0.30;           // change these to make it louder/quieter
@@ -152,7 +302,6 @@ const sfxBus = AC.createGain(); sfxBus.gain.value = SFX_VOL; sfxBus.connect(mast
 setInterval(()=>{ if(AC.state!=="running") AC.resume().catch(()=>{}); }, 1000);
 const noiseBuf = (()=>{const b=AC.createBuffer(1,AC.sampleRate*0.5,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b})();
 const hz = n => 440*Math.pow(2,(n-69)/12);
-
 function tone(note, t, dur, type="triangle", vol=0.3, bus=musicBus, slideTo){
   const o=AC.createOscillator(), g=AC.createGain();
   o.type=type; o.frequency.setValueAtTime(hz(note),t);
@@ -170,9 +319,7 @@ function noise(t, dur, vol, freq, bus=musicBus){
 function kick(t){ const o=AC.createOscillator(),g=AC.createGain(); o.frequency.setValueAtTime(140,t);
   o.frequency.exponentialRampToValueAtTime(45,t+0.15); g.gain.setValueAtTime(0.8,t);
   g.gain.exponentialRampToValueAtTime(0.0001,t+0.25); o.connect(g); g.connect(musicBus); o.start(t); o.stop(t+0.3); }
-
-// chill loop: Am - F - C - G, 96 BPM
-const BPM=96, STEP=60/BPM/2;   // 8th notes
+const BPM=96, STEP=60/BPM/2;
 const CHORDS=[[57,60,64],[53,57,60],[48,52,55],[55,59,62]];
 const MELODY=[76,null,74,72,null,72,74,null, 72,null,69,null,72,null,67,null, 67,null,69,72,null,74,72,null, 74,null,71,null,67,null,null,null];
 let step=0, nextT=0;
@@ -181,38 +328,43 @@ function scheduler(){
   if(!nextT) nextT=AC.currentTime+0.1;
   while(nextT < AC.currentTime+0.3){
     const bar=Math.floor(step/8)%4, s8=step%8, ch=CHORDS[bar];
-    tone(ch[s8%3]+12, nextT, STEP*1.6, "triangle", 0.12);               // arpeggio
-    if(s8===0||s8===4) tone(ch[0]-12, nextT, STEP*3.5, "sine", 0.35);    // bass
+    tone(ch[s8%3]+12, nextT, STEP*1.6, "triangle", 0.12);
+    if(s8===0||s8===4) tone(ch[0]-12, nextT, STEP*3.5, "sine", 0.35);
     if(s8===0||s8===5) kick(nextT);
-    if(s8===2||s8===6) noise(nextT, 0.12, 0.25, 1500);                 // snare-ish
-    noise(nextT, 0.03, 0.06, 7000);                                     // hats
+    if(s8===2||s8===6) noise(nextT, 0.12, 0.25, 1500);
+    noise(nextT, 0.03, 0.06, 7000);
     const m=MELODY[step%32]; if(m && Math.floor(step/32)%2===1) tone(m, nextT, STEP*1.8, "square", 0.05);
     nextT+=STEP; step++;
   }
 }
 setInterval(scheduler, 50);
-
 const sfx = {
   newFlag(){ const t=AC.currentTime; noise(t,0.35,0.35,800,sfxBus); tone(60,t,0.3,"sine",0.25,sfxBus,72); },
   tick(){ tone(84,AC.currentTime,0.06,"square",0.15,sfxBus); },
   correct(){ const t=AC.currentTime; [72,76,79,84].forEach((n,i)=>tone(n,t+i*0.08,0.35,"triangle",0.4,sfxBus)); },
   timeout(){ const t=AC.currentTime; tone(52,t,0.25,"sawtooth",0.2,sfxBus); tone(47,t+0.22,0.45,"sawtooth",0.2,sfxBus); },
   gift(){ const t=AC.currentTime; [84,88,91,96,100].forEach((n,i)=>tone(n,t+i*0.05,0.25,"sine",0.25,sfxBus)); },
+  ding(){ tone(88,AC.currentTime,0.18,"triangle",0.3,sfxBus); },
   follow(){ const t=AC.currentTime; tone(67,t,0.12,"triangle",0.35,sfxBus); tone(79,t+0.1,0.25,"triangle",0.35,sfxBus); },
 };
 
 // ===== TikTok events via TikFinity =====
 function onChat(d){
-  if(!open || !d) return;
+  if(!d) return;
+  const who = d.uniqueId || d.nickname; if(who && !seen.has(who)){ seen.add(who); $("players").textContent = seen.size; }
+  if(!open) return;
   const guess = norm(d.comment);
-  if(answers.has(guess)) endRound(d);
+  if(answers.has(guess)) recordCorrect(d);
+  else if(guess && guess.length <= 30) addGuess(d.nickname || who, d.comment);
 }
 function onGift(d){
-  if(!open || !d) return;
-  revealLetter(); sfx.gift();
-  toast(`🎁 Thanks ${d.nickname || d.uniqueId}! Extra letter revealed`);
+  if(!d) return;
+  burst("🎁", 14); sfx.gift();
+  if(open) revealLetter();
+  toast(`🎁 ${d.nickname || d.uniqueId} sent a gift! +1 letter`);
 }
-function onFollow(d){ if(d) sfx.follow(), toast(`💖 Thanks for the follow, ${d.nickname || d.uniqueId}!`); }
+function onFollow(d){ if(!d) return; burst("💖", 18); sfx.follow(); toast(`💖 Thanks for the follow, ${d.nickname || d.uniqueId}!`); }
+function onLike(){ if(Math.random()<.3) burst("❤️", 2); }
 
 function connect(){
   let ws;
@@ -225,6 +377,7 @@ function connect(){
     if(ev === "chat") onChat(d);
     else if(ev === "gift") onGift(d);
     else if(ev === "follow") onFollow(d);
+    else if(ev === "like") onLike(d);
   };
 }
 
