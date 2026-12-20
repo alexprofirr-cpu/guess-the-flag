@@ -79,7 +79,7 @@ const C = [
 const norm = s => (s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z ]/g,"").replace(/\s+/g," ").trim();
 const $ = id => document.getElementById(id);
 const scores = {}; // uniqueId -> {name, pts}
-let current, answers, revealed, roundNo = 0, tStart, open = false, deck = [];
+let lastTick = 0, current, answers, revealed, roundNo = 0, tStart, open = false, deck = [];
 
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
 function nextCountry(){ if(!deck.length) deck = shuffle([...C]); return deck.pop(); }
@@ -102,7 +102,7 @@ function startRound(){
   $("flagwrap").classList.remove("pop"); void $("flagwrap").offsetWidth; $("flagwrap").classList.add("pop");
   $("hint").innerHTML = hintText();
   $("result").innerHTML = "";
-  tStart = Date.now(); open = true;
+  tStart = Date.now(); open = true; lastTick = 0; sfx.newFlag();
 }
 
 function endRound(winner){
@@ -114,8 +114,9 @@ function endRound(winner){
     s.pts++; s.name = winner.nickname || winner.uniqueId; s.best = Math.min(s.best, secs);
     const pic = winner.profilePictureUrl ? `<img src="${winner.profilePictureUrl}">` : "";
     $("result").innerHTML = `${pic}<div class="win">✅ ${esc(s.name)} got it in ${secs.toFixed(1)}s!</div>`;
-    drawBoard();
+    drawBoard(); sfx.correct();
   } else {
+    sfx.timeout();
     $("result").innerHTML = `<div class="lose">⏰ Time's up! It was ${esc(current[1])}</div>`;
   }
   setTimeout(startRound, REVEAL_SECONDS*1000);
@@ -136,8 +137,69 @@ setInterval(()=>{
   $("timer").style.width = (left*100) + "%";
   const wantRevealed = 1 + Math.floor(el / (ROUND_SECONDS/4));
   while(revealed.size < wantRevealed && revealed.size < current[1].replace(/ /g,"").length - 1) revealLetter();
+  const remain = Math.ceil(ROUND_SECONDS-el);
+  if(remain<=5 && remain>0 && remain!==lastTick){ lastTick=remain; sfx.tick(); }
   if(el >= ROUND_SECONDS) endRound(null);
 }, 200);
+
+
+// ===== Sound: copyright-free music + effects, all generated live =====
+const MUSIC_VOL = 0.10, SFX_VOL = 0.30;           // change these to make it louder/quieter
+const AC = new (window.AudioContext||window.webkitAudioContext)();
+const master = AC.createGain(); master.connect(AC.destination);
+const musicBus = AC.createGain(); musicBus.gain.value = MUSIC_VOL; musicBus.connect(master);
+const sfxBus = AC.createGain(); sfxBus.gain.value = SFX_VOL; sfxBus.connect(master);
+setInterval(()=>{ if(AC.state!=="running") AC.resume().catch(()=>{}); }, 1000);
+const noiseBuf = (()=>{const b=AC.createBuffer(1,AC.sampleRate*0.5,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return b})();
+const hz = n => 440*Math.pow(2,(n-69)/12);
+
+function tone(note, t, dur, type="triangle", vol=0.3, bus=musicBus, slideTo){
+  const o=AC.createOscillator(), g=AC.createGain();
+  o.type=type; o.frequency.setValueAtTime(hz(note),t);
+  if(slideTo) o.frequency.exponentialRampToValueAtTime(hz(slideTo),t+dur);
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g); g.connect(bus); o.start(t); o.stop(t+dur+0.05);
+}
+function noise(t, dur, vol, freq, bus=musicBus){
+  const src=AC.createBufferSource(), f=AC.createBiquadFilter(), g=AC.createGain();
+  src.buffer=noiseBuf; f.type="highpass"; f.frequency.value=freq;
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  src.connect(f); f.connect(g); g.connect(bus); src.start(t); src.stop(t+dur);
+}
+function kick(t){ const o=AC.createOscillator(),g=AC.createGain(); o.frequency.setValueAtTime(140,t);
+  o.frequency.exponentialRampToValueAtTime(45,t+0.15); g.gain.setValueAtTime(0.8,t);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+0.25); o.connect(g); g.connect(musicBus); o.start(t); o.stop(t+0.3); }
+
+// chill loop: Am - F - C - G, 96 BPM
+const BPM=96, STEP=60/BPM/2;   // 8th notes
+const CHORDS=[[57,60,64],[53,57,60],[48,52,55],[55,59,62]];
+const MELODY=[76,null,74,72,null,72,74,null, 72,null,69,null,72,null,67,null, 67,null,69,72,null,74,72,null, 74,null,71,null,67,null,null,null];
+let step=0, nextT=0;
+function scheduler(){
+  if(AC.state!=="running"){ nextT=0; return; }
+  if(!nextT) nextT=AC.currentTime+0.1;
+  while(nextT < AC.currentTime+0.3){
+    const bar=Math.floor(step/8)%4, s8=step%8, ch=CHORDS[bar];
+    tone(ch[s8%3]+12, nextT, STEP*1.6, "triangle", 0.12);               // arpeggio
+    if(s8===0||s8===4) tone(ch[0]-12, nextT, STEP*3.5, "sine", 0.35);    // bass
+    if(s8===0||s8===5) kick(nextT);
+    if(s8===2||s8===6) noise(nextT, 0.12, 0.25, 1500);                 // snare-ish
+    noise(nextT, 0.03, 0.06, 7000);                                     // hats
+    const m=MELODY[step%32]; if(m && Math.floor(step/32)%2===1) tone(m, nextT, STEP*1.8, "square", 0.05);
+    nextT+=STEP; step++;
+  }
+}
+setInterval(scheduler, 50);
+
+const sfx = {
+  newFlag(){ const t=AC.currentTime; noise(t,0.35,0.35,800,sfxBus); tone(60,t,0.3,"sine",0.25,sfxBus,72); },
+  tick(){ tone(84,AC.currentTime,0.06,"square",0.15,sfxBus); },
+  correct(){ const t=AC.currentTime; [72,76,79,84].forEach((n,i)=>tone(n,t+i*0.08,0.35,"triangle",0.4,sfxBus)); },
+  timeout(){ const t=AC.currentTime; tone(52,t,0.25,"sawtooth",0.2,sfxBus); tone(47,t+0.22,0.45,"sawtooth",0.2,sfxBus); },
+  gift(){ const t=AC.currentTime; [84,88,91,96,100].forEach((n,i)=>tone(n,t+i*0.05,0.25,"sine",0.25,sfxBus)); },
+  follow(){ const t=AC.currentTime; tone(67,t,0.12,"triangle",0.35,sfxBus); tone(79,t+0.1,0.25,"triangle",0.35,sfxBus); },
+};
 
 // ===== TikTok events via TikFinity =====
 function onChat(d){
@@ -147,10 +209,10 @@ function onChat(d){
 }
 function onGift(d){
   if(!open || !d) return;
-  revealLetter();
+  revealLetter(); sfx.gift();
   toast(`🎁 Thanks ${d.nickname || d.uniqueId}! Extra letter revealed`);
 }
-function onFollow(d){ if(d) toast(`💖 Thanks for the follow, ${d.nickname || d.uniqueId}!`); }
+function onFollow(d){ if(d) sfx.follow(), toast(`💖 Thanks for the follow, ${d.nickname || d.uniqueId}!`); }
 
 function connect(){
   let ws;
