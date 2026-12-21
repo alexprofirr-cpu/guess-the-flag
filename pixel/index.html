@@ -118,6 +118,16 @@
   #spot .p .md{font-size:calc(var(--u)*4.5)}
   #spot .stats{font-size:calc(var(--u)*2.4);font-weight:700;opacity:.9;text-align:center}
   #spot .next{font-size:calc(var(--u)*2.2);opacity:.7}
+  #aibadge{position:absolute;bottom:.4vh;left:2vw;z-index:3;font-size:calc(var(--u)*1.35);opacity:.75;font-weight:700}
+  #credits{position:absolute;bottom:2.2vh;left:2vw;z-index:3;font-size:calc(var(--u)*1);opacity:.4}
+  #brb{position:absolute;inset:0;z-index:9;display:none;flex-direction:column;align-items:center;justify-content:center;gap:2vh;background:#05060d;
+       font-size:calc(var(--u)*5);font-weight:900;text-align:center}
+  #brb.show{display:flex}
+  #brb small{font-size:calc(var(--u)*2.4);opacity:.7;font-weight:700}
+  #paused{position:absolute;top:46%;left:50%;transform:translate(-50%,-50%);z-index:8;display:none;padding:2vh 4vh;border-radius:2vh;
+       background:#000c;font-size:calc(var(--u)*4);font-weight:900}
+  #paused.show{display:block}
+  #board.hide{visibility:hidden}
   #toast{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%) scale(0);z-index:6;padding:calc(var(--u)*1.8) calc(var(--u)*3.5);
          border-radius:calc(var(--u)*2.5);font-size:calc(var(--u)*3);font-weight:900;text-align:center;max-width:90vw;
          background:linear-gradient(135deg,var(--pk),#7b3cff);box-shadow:0 0 calc(var(--u)*5) #fe2c55aa;transition:transform .35s cubic-bezier(.2,1.6,.4,1)}
@@ -143,6 +153,10 @@
 <div id="modeban"><div class="big"></div><div class="small"></div></div>
 <div id="spot"></div>
 <div id="status">connecting…</div>
+<div id="aibadge">🤖 AI voice narrator · automated game</div>
+<div id="credits">Flags: flagcdn.com (public domain) · Emoji: Twemoji © Twitter, CC-BY 4.0 · Music generated live</div>
+<div id="paused">⏸ PAUSED</div>
+<div id="brb">⏸ Be right back!<small>The game will be back in a moment</small></div>
 <script>
 // ===== Settings =====
 const ROUND_SECONDS = 30;     // time to guess each flag
@@ -233,6 +247,39 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const scores = {};            // uniqueId -> {name, pic, pts, best}
 const seen = new Set();       // everyone who has guessed
+// ===== Operator toggles (changed from the dashboard at http://localhost:21214/) =====
+const T = { narration:true, chat:true, auto:true, leaderboard:true, announce:true, music:true };
+let paused = false, pausedAt = 0, stopped = false, pending = null, waitingNext = false;
+const banned = new Set();
+function later(fn, ms){ clearTimeout(pending && pending.id); pending = {fn, id:setTimeout(()=>{ pending=null; runNext(fn); }, ms)}; }
+function runNext(fn){
+  if(stopped) return;
+  if(paused){ pending = {fn, id:null}; return; }
+  if(!T.auto && (fn === startRound)){ waitingNext = true; $("hint").innerHTML = '<span class="w">WAITING FOR HOST…</span>'; return; }
+  fn();
+}
+// ===== Diagnostics: events go to the bridge's log + dashboard =====
+const stats = { comments:0, dupes:0, cooldown:0, filtered:0, correct:0, gifts:0, follows:0, narrations:0 };
+function glog(kind, data){ try{ if(sock && sock.readyState === 1) sock.send(JSON.stringify({log:Object.assign({kind}, data||{})})); }catch(e){} }
+// ===== Content filter: hide offensive names/comments, never read them aloud =====
+const BAD = ["fuck","fuk","fck","shit","cunt","bitch","dick","cock","pussy","porn","sex","nude","nudes","horny","rape","rapist","nigg","nigga","fag","faggot",
+  "retard","tranny","whore","slut","nazi","hitler","kkk","kys","killyourself","kill yourself","terrorist","isis","pedo","paedo","molest","wank","twat","bastard","spastic","chink","paki","kike"];
+function isBad(text){
+  const t = String(text||"").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"")
+    .replace(/[@4]/g,"a").replace(/3/g,"e").replace(/[1!|]/g,"i").replace(/0/g,"o").replace(/[5$]/g,"s").replace(/7/g,"t");
+  const squash = t.replace(/[^a-z]/g,"");
+  return BAD.some(w => t.includes(w) || squash.includes(w.replace(/ /g,"")));
+}
+function safeName(d){ const n = (d && (d.nickname || d.uniqueId)) || "player"; return isBad(n) || isBad(d && d.uniqueId) ? "player" : n; }
+// ===== Anti-spam: per-player cooldown + duplicate guard (counts only genuine messages) =====
+const lastMsg = new Map(), recentKeys = new Map();
+function allowMessage(id, comment){
+  const t = Date.now(), key = id + "|" + comment;
+  if(recentKeys.has(key) && t - recentKeys.get(key) < 3000){ stats.dupes++; return false; }
+  recentKeys.set(key, t); if(recentKeys.size > 600){ for(const [k,v] of recentKeys) if(t - v > 5000) recentKeys.delete(k); }
+  if(lastMsg.has(id) && t - lastMsg.get(id) < 1200){ stats.cooldown++; return false; }
+  lastMsg.set(id, t); return true;
+}
 let lastTick = 0, current, answers, revealed, roundNo = 0, tStart, open = false, deck = [];
 let streakId = null, streakN = 0;
 
@@ -256,10 +303,11 @@ function startRound(){
     const b = $("modeban"); b.querySelector(".big").textContent = mode.name; b.querySelector(".small").textContent = mode.desc;
     b.classList.remove("show"); void b.offsetWidth; b.classList.add("show"); sfx.mode();
     HOST.mode(mk);
-    setTimeout(()=>{ b.classList.remove("show"); beginRound(); }, 2600);
+    later(()=>{ b.classList.remove("show"); beginRound(); }, 2600);
   } else beginRound();
 }
 function beginRound(){
+  waitingNext = false;
   curType = pickCat(); current = drawFrom(curType);
   LEVELS = mode.hard ? [2,3,4,5,6,8,11,15,20,28,40,60] : [4,6,8,11,15,20,28,40,60];
   roundDur = mode.dur || (26 + Math.random()*8|0);
@@ -272,6 +320,7 @@ function beginRound(){
   void card.offsetWidth; card.className = "drop";
   $("hint").className = ""; $("hint").innerHTML = hintHTML();
   $("result").innerHTML = ""; $("feed").innerHTML = "";
+  glog("round_start", {round:roundNo, category:curType, mode:lastModeKey});
   roundCorrect = new Map(); tStart = Date.now(); open = true; lastTick = 0; sfx.newFlag(); setTimeout(()=>HOST.round(curType, roundNo), 700);
 }
 
@@ -282,7 +331,7 @@ const small = document.createElement("canvas"), sctx = small.getContext("2d");
 function loadPic(url){
   pic = new Image(); picOK = false; level = -1; const me = pic;
   pic.onload = () => { if(me === pic){ picOK = true; drawPixel(0); } };
-  pic.onerror = () => { if(me === pic && open){ open = false; setTimeout(beginRound, 300); } };
+  pic.onerror = () => { if(me === pic && open){ open = false; glog("image_error", {url:String(url).slice(-40)}); later(beginRound, 300); } };
   pic.src = url; drawPixel(0);
 }
 function drawPixel(L){
@@ -312,8 +361,8 @@ function recordCorrect(d){
   const id = d.uniqueId || d.nickname; if(!id || roundCorrect.has(id)) return;
   const secs = (Date.now()-tStart)/1000;
   roundCorrect.set(id, secs);
-  const s = scores[id] = scores[id] || {name: d.nickname || id, pts: 0, best: Infinity};
-  s.name = d.nickname || id; s.pic = d.profilePictureUrl || s.pic;
+  const s = scores[id] = scores[id] || {name: safeName(d), pts: 0, best: Infinity};
+  s.name = safeName(d); stats.correct++; s.pic = d.profilePictureUrl || s.pic;
   const first = roundCorrect.size === 1;
   let gained = pointsFor(Math.min(level, LEVELS.length)) + (first ? 2 : 0);   // blurrier = more points, +2 for first
   if(mode.mult) gained *= mode.mult;
@@ -358,8 +407,9 @@ function endRound(){
     $("flagcard").className = "shake"; sfx.timeout();
   }
   const gap = (4 + Math.random()*2.5) * 1000;
-  if(roundNo >= nextBreak){ nextBreak = roundNo + 7 + (Math.random()*4|0); setTimeout(intermission, gap); }
-  else setTimeout(startRound, gap);
+  glog("round_end", {round:roundNo, answer:current[1], correct:roundCorrect.size, mode:lastModeKey});
+  if(roundNo >= nextBreak){ nextBreak = roundNo + 7 + (Math.random()*4|0); later(intermission, gap); }
+  else later(startRound, gap);
 }
 
 // ===== Intermission: leaderboard spotlight, new theme + new music =====
@@ -376,7 +426,7 @@ function intermission(){
   $("spot").classList.add("show"); confetti(); sfx.correct();
   HOST.intermission(top.map(([id,s])=>s.name), seen.size);
   setTimeout(()=>{ nextTheme(); nextTrack(); }, 5000);
-  setTimeout(()=>{ $("spot").classList.remove("show"); startRound(); }, 13000);
+  later(()=>{ $("spot").classList.remove("show"); runNext(startRound); }, 13000);
 }
 
 // ===== Rotating colour themes =====
@@ -395,12 +445,14 @@ function nextTheme(){
 }
 
 function drawBoard(hl){
+  $("board").classList.toggle("hide", !T.leaderboard);
   const top = Object.entries(scores).sort((a,b)=>b[1].pts-a[1].pts || a[1].best-b[1].best).slice(0,5);
   $("rows").innerHTML = top.length ? top.map(([id,s],i)=>`<div class="row${id===hl?" new":""}"><span class="rk">${["🥇","🥈","🥉","4","5"][i]}</span>${s.pic?`<img class="av" src="${esc(s.pic)}">`:""}<span class="n">${esc(s.name)}</span><span class="t">${s.best.toFixed(1)}s</span><span class="p">${s.pts} pt${s.pts>1?"s":""}</span></div>`).join("")
                                    : `<div class="empty">No one on the board yet — be the first! 👑</div>`;
 }
 function toast(t){ $("toast").textContent = t; $("toast").classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(()=>$("toast").classList.remove("show"),2600); }
 function addGuess(name, text, ok){
+  if(!ok && isBad(text)) return;
   const f = $("feed"), el = document.createElement("div");
   el.className = ok ? "g ok" : "g no"; el.textContent = ok ? `${name} ${text}` : `${name}: ${text}`;
   f.prepend(el); while(f.children.length > 4) f.lastChild.remove();
@@ -408,7 +460,7 @@ function addGuess(name, text, ok){
 
 // timer loop: bar + auto hints + ticking
 setInterval(()=>{
-  if(!open) return;
+  if(!open || paused || stopped) return;
   const el = (Date.now()-tStart)/1000, left = Math.max(0, 1 - el/roundDur);
   $("timer").style.width = (left*100) + "%";
   const remain = Math.ceil(roundDur-el);
@@ -543,13 +595,15 @@ const HOST = (()=>{
   }
   function pump(){
     if(speaking || !queue.length) return;
-    queue.sort((a,b)=>b.pri-a.pri); const {text, role} = queue.shift(); lastSpoke = Date.now();
+    queue.sort((a,b)=>b.pri-a.pri); const {text, role} = queue.shift(); lastSpoke = Date.now(); stats.narrations++;
+    if(!(bridgeTTS && sock && sock.readyState === 1)) glog("narration", {text:text.slice(0,160), via:"browser"});
     if(bridgeTTS && sock && sock.readyState === 1){ speaking = true; sock.send(JSON.stringify({say:text, role}));
       setTimeout(()=>{ speaking=false; pump(); }, 900 + text.length*65); }      // rough speaking time
     else if(web) webSpeak(text, role);
   }
   // pri: 3 must say, 2 important, 1 nice-to-have (dropped if busy). role: host / hype
   function say(text, pri=1, role="host"){
+    if(!T.narration || stopped) return;
     if(pri === 1 && (speaking || queue.length)) return;
     queue = queue.filter(q=>q.pri >= 2); if(queue.length > 2) queue.length = 2;
     queue.push({text, pri, role}); pump();
@@ -558,15 +612,15 @@ const HOST = (()=>{
     if(!open || Date.now()-lastChat < 22000 || Date.now()-lastSpoke < 14000) return;
     say(pick(["Chat is quiet! Even a wild guess counts. Type it in!", "Come on chat, I know someone knows this one!",
       "Don't be shy! Drop a guess and get on the leaderboard!", "New here? Just type what you think it is. Fastest guess wins!",
-      "The blurrier it is, the more points you get. Take a risk!", "Tap the screen if you're enjoying this! Likes keep the party going!",
-      "Who's going to steal the crown tonight?", "Remember, you can start a message with a dot and I'll read it out!",
+      "The blurrier it is, the more points you get. Take a risk!", "Every round is a fresh chance to get on the board!",
+      "Who's going to steal the crown tonight?", "Spelling doesn't need to be perfect, just the country or thing's name!",
       "Somebody type something, I'm getting lonely up here!", "If you think you know it, say it! Wrong answers cost nothing!",
-      "Hit follow so you don't miss the next game!", "Is anyone actually good at this? Prove it!"]), 1);
+      "Is anyone actually good at this? Prove it!"]), 1);
   }, 4000);
-  const n = clean;
+  const n = x => T.announce ? clean(x) : "someone";
   return {
     connected(){ speaking = false; },
-    chat(d, isNew){ lastChat = Date.now(); if(isNew && Math.random() < .75)
+    chat(d, isNew){ lastChat = Date.now(); if(isNew && T.announce && Math.random() < .75)
       say(pick([`Welcome ${n(d.nickname)}! Type what you think it is!`, `Hey ${n(d.nickname)}, welcome in! Get guessing!`,
         `${n(d.nickname)} just joined the race!`, `Yo ${n(d.nickname)}! Good luck!`, `Look who's here, it's ${n(d.nickname)}!`,
         `${n(d.nickname)} has entered the game!`, `Welcome ${n(d.nickname)}, the blurrier the guess, the bigger the points!`])); },
@@ -584,7 +638,7 @@ const HOST = (()=>{
       else if(secs < 4) say(pick([`What! ${n(name)} got that in ${Math.max(1,Math.round(secs))} seconds!`, `Lightning fast, ${n(name)}!`, `How did ${n(name)} see that?!`]), 2, "hype");
       else say(pick([`${n(name)} got it first! Plus ${pts}!`, `${n(name)} takes it! ${pts} points!`, `First blood to ${n(name)}!`,
         `Nice one ${n(name)}!`, `${n(name)} is too good!`, `Big brain move from ${n(name)}!`, `${n(name)} cracked it!`]), 2); },
-    leader(id, name){ if(leader && leader !== id) say(pick([`${n(name)} takes the lead!`, `New leader! ${n(name)} is number one!`, `${n(name)} jumps to the top of the board!`]), 2, "hype"); leader = id; },
+    leader(id, name){ if(!T.announce){ leader = id; return; } if(leader && leader !== id) say(pick([`${n(name)} takes the lead!`, `New leader! ${n(name)} is number one!`, `${n(name)} jumps to the top of the board!`]), 2, "hype"); leader = id; },
     reveal(answer, count){
       if(count === 0) say(pick([`Nobody got it! It was ${answer}.`, `Too hard? It was ${answer}!`, `Unlucky chat, it was ${answer}.`, `It was ${answer}! Did anyone even try?`]), 2);
       else if(count === 1) say(pick([`It was ${answer}!`, `${answer}! Only one of you got it.`, `The answer was ${answer}!`]), 2);
@@ -594,44 +648,86 @@ const HOST = (()=>{
         `Let's look at the leaderboard! Can anyone catch ${n(names[0])}?`]) + (names[1] ? ` ${n(names[1])} is right behind!` : "") +
         pick([` ${players} players tonight, let's go!`, " New music, new colours, let's keep going!", " Keep guessing to climb the board!"]), 3, "hype");
       else say(`Leaderboard check! Nobody has points yet, so the crown is up for grabs!`, 3, "hype"); },
-    gift(d){ say(pick([`Thank you ${n(d.nickname)} for the ${d.giftName || "gift"}! Here's a letter!`,
-      `${n(d.nickname)}, you legend! Thanks for the ${d.giftName || "gift"}!`, `Big love to ${n(d.nickname)} for the gift!`,
-      `${n(d.nickname)} sent a ${d.giftName || "gift"}! Everyone gets a free letter!`, `Woah! Thank you ${n(d.nickname)}!`]), 3, "hype"); },
-    follow(d){ say(pick([`Thanks for the follow, ${n(d.nickname)}!`, `${n(d.nickname)} just followed! Welcome to the team!`,
+    gift(d){ if(!T.announce) return say(pick(["Thank you for the gift!", "Thanks for the support!"]), 2);
+      say(pick([`Thank you ${n(d.nickname)} for the ${d.giftName || "gift"}!`, `Thanks for the support, ${n(d.nickname)}!`,
+      `Big love to ${n(d.nickname)}!`, `Woah! Thank you ${n(d.nickname)}!`]), 2); },
+    follow(d){ if(!T.announce) return; say(pick([`Thanks for the follow, ${n(d.nickname)}!`, `${n(d.nickname)} just followed! Welcome to the team!`,
       `${n(d.nickname)} hit follow! You're a real one!`]), 2); },
     tts(on){ duck(on); },
+    cancel(){ queue = []; speaking = false; try{ speechSynthesis.cancel(); }catch(e){} },
   };
 })();
 
 // ===== TikTok events via TikFinity =====
 function onChat(d){
-  if(!d) return;
-  const who = d.uniqueId || d.nickname; const isNew = who && !seen.has(who); if(isNew){ seen.add(who); $("players").textContent = seen.size; }
-  HOST.chat(d, isNew);
-  if(!open) return;
+  if(!d || !T.chat || stopped) return;
+  const who = d.uniqueId || d.nickname; if(!who || banned.has(who)) return;
+  if(!allowMessage(who, d.comment || "")) return;
+  stats.comments++;
+  const bad = isBad(d.comment);
+  if(bad){ stats.filtered++; glog("filtered", {user:who}); }
+  const isNew = !seen.has(who); if(isNew){ seen.add(who); $("players").textContent = seen.size; }
+  if(!isBad(d.nickname) && !isBad(who)) HOST.chat(d, isNew);
+  recentChat.unshift({who, name:safeName(d), text: bad ? "(hidden)" : String(d.comment||"").slice(0,60)}); recentChat.length = Math.min(recentChat.length, 25);
+  if(!open || paused || bad) return;
   const guess = norm(d.comment);
   if(answers.has(guess)) recordCorrect(d);
-  else if(guess && guess.length <= 30) addGuess(d.nickname || who, d.comment);
+  else if(guess && guess.length <= 30) addGuess(safeName(d), d.comment);
 }
+const recentChat = [];
+// Gifts and follows are only THANKED. They never change the game (no hints, points or advantages).
 function onGift(d){
-  if(!d) return;
-  burst("🎁", 14); sfx.gift();
-  if(open) revealLetter(); HOST.gift(d);
-  toast(`🎁 ${d.nickname || d.uniqueId} sent a gift! +1 letter`);
+  if(!d || !T.chat || stopped || banned.has(d.uniqueId)) return;
+  stats.gifts++; burst("🎁", 10); sfx.gift(); HOST.gift(d);
+  toast(T.announce ? `🎁 Thank you ${safeName(d)}!` : "🎁 Thank you!");
 }
-function onFollow(d){ if(!d) return; HOST.follow(d); burst("💖", 18); sfx.follow(); toast(`💖 Thanks for the follow, ${d.nickname || d.uniqueId}!`); }
+function onFollow(d){ if(!d || !T.chat || stopped || banned.has(d.uniqueId)) return; stats.follows++; HOST.follow(d); burst("💖", 12); sfx.follow();
+  toast(T.announce ? `💖 Thanks for the follow, ${safeName(d)}!` : "💖 Thanks for the follow!"); }
 function onLike(){ if(Math.random()<.3) burst("❤️", 2); }
+
+// ===== Operator controls =====
+function setMusic(on){ try{ master.gain.setTargetAtTime(on ? 1 : 0, AC.currentTime, 0.1); }catch(e){} }
+function control(c){
+  if(!c) return; glog("control_applied", {cmd:c.cmd, key:c.key, on:c.on});
+  switch(c.cmd){
+    case "pause": if(!paused){ paused = true; pausedAt = Date.now(); $("paused").classList.add("show"); } break;
+    case "resume":
+      if(stopped){ stopped = false; $("brb").classList.remove("show"); setMusic(T.music); paused = false; $("paused").classList.remove("show"); later(startRound, 500); break; }
+      if(paused){ paused = false; $("paused").classList.remove("show"); if(open) tStart += Date.now() - pausedAt; if(pending && !pending.id) runNext(pending.fn); } break;
+    case "skip": if(open){ endRound(); } else if(pending){ const f = pending.fn; clearTimeout(pending.id); pending = null; runNext(f); } break;
+    case "next": if(waitingNext){ waitingNext = false; startRound(); } else if(!open && pending){ const f = pending.fn; clearTimeout(pending.id); pending = null; f(); } break;
+    case "stop": stopped = true; open = false; clearTimeout(pending && pending.id); pending = null; HOST.cancel(); setMusic(false); $("brb").classList.add("show"); break;
+    case "ban": if(c.user){ banned.add(c.user); delete scores[c.user]; drawBoard();
+                for(const el of [...$("feed").children]) if(el.dataset.who === c.user) el.remove(); } break;
+    case "unban": if(c.user) banned.delete(c.user); break;
+    case "reset_scores": for(const k of Object.keys(scores)) delete scores[k]; drawBoard(); break;
+    case "toggle": if(c.key in T){ T[c.key] = !!c.on;
+        if(c.key === "music") setMusic(T.music && !stopped);
+        if(c.key === "narration" && !T.narration) HOST.cancel();
+        if(c.key === "leaderboard") drawBoard();
+        if(c.key === "auto" && T.auto && waitingNext){ waitingNext = false; startRound(); } } break;
+  }
+  sendState();
+}
+function sendState(){
+  if(!(sock && sock.readyState === 1)) return;
+  const top = Object.entries(scores).sort((a,b)=>b[1].pts-a[1].pts).slice(0,10).map(([id,s])=>({id, name:s.name, pts:s.pts}));
+  sock.send(JSON.stringify({state:{ round:roundNo, open, paused, stopped, waitingNext, mode:lastModeKey, category:curType,
+    answer: current ? current[1] : "", players: seen.size, toggles:T, stats, top, banned:[...banned], recentChat: recentChat.slice(0,15) }}));
+}
+setInterval(sendState, 2000);
 
 function connect(){
   let ws;
   try { ws = new WebSocket(WS_URL); } catch(e){ return setTimeout(connect, 3000); }
   sock = ws;
-  ws.onopen = ()=> $("status").textContent = "🟢 live";
+  ws.onopen = ()=> { $("status").textContent = "🟢 live"; ws.send(JSON.stringify({hello:"game"})); glog("game_page_connected", {}); };
   ws.onclose = ()=> { bridgeTTS = false; $("status").textContent = "⚪ waiting…"; setTimeout(connect, 3000); };
   ws.onmessage = m => {
     let msg; try { msg = JSON.parse(m.data); } catch(e){ return; }
     const ev = msg.event, d = msg.data;
-    if(ev === "bridge"){ bridgeTTS = !!(d && d.tts); HOST.connected(); }
+    if(ev === "bridge"){ bridgeTTS = !!(d && d.tts); if(d && d.voice_enabled === false) T.narration = false; HOST.connected(); }
+    else if(ev === "control") control(d);
     else if(ev === "tts") HOST.tts(d && d.speaking);
     else if(ev === "chat") onChat(d);
     else if(ev === "gift") onGift(d);
