@@ -249,6 +249,16 @@ const scores = {};            // uniqueId -> {name, pic, pts, best}
 const seen = new Set();       // everyone who has guessed
 // ===== Operator toggles (changed from the dashboard at http://localhost:21214/) =====
 const T = { narration:true, chat:true, auto:true, leaderboard:true, announce:true, music:true };
+// ===== Test presets: ?test=2 / 3 / 4 / 5 (see the test plan) =====
+const Q = new URLSearchParams(location.search), TEST = Q.get("test") || "";
+let USE_WS = true, AUDIO = true;
+if(TEST === "2"){ USE_WS = false; AUDIO = false; T.narration = false; T.chat = false; }        // visuals only: no bridge, no sound
+if(TEST === "3"){ AUDIO = false; T.chat = false; }                                         // visuals + AI voice (bridge in VOICE ONLY mode)
+if(TEST === "4"){ AUDIO = false; T.narration = false; }                                    // visuals + live chat, no voice, no sound
+if(Q.get("ws") === "0") USE_WS = false;
+if(Q.get("voice") === "0") T.narration = false;
+if(Q.get("audio") === "0") AUDIO = false;
+if(TEST) document.title = "Pixel Race - TEST " + TEST;
 let paused = false, pausedAt = 0, stopped = false, pending = null, waitingNext = false;
 const banned = new Set();
 function later(fn, ms){ clearTimeout(pending && pending.id); pending = {fn, id:setTimeout(()=>{ pending=null; runNext(fn); }, ms)}; }
@@ -718,6 +728,7 @@ function sendState(){
 setInterval(sendState, 2000);
 
 function connect(){
+  if(!USE_WS){ $("status").textContent = ""; return; }
   let ws;
   try { ws = new WebSocket(WS_URL); } catch(e){ return setTimeout(connect, 3000); }
   sock = ws;
@@ -736,6 +747,9 @@ function connect(){
   };
 }
 
+if(!AUDIO){ T.music = false; setMusic(false); sfxBus.gain.value = 0; }
+if(TEST === "2" || TEST === "3") T.leaderboard = false;
+if(!T.narration) $("aibadge").textContent = "🎮 automated game";
 drawBoard(); startRound(); connect();
 </script>
 </body>
